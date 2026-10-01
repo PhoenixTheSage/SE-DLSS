@@ -20,6 +20,9 @@ internal static class AnomalyTerminalHook
     static readonly object Gate = new();
     static bool _installed;
     static object _page;
+    static int _scanGeneration = -1;
+    static MethodInfo _requestFolder;
+    static MethodInfo _request;
 
     public static bool Installed
     {
@@ -56,6 +59,8 @@ internal static class AnomalyTerminalHook
         {
             _installed = false;
             _page = null;
+            _requestFolder = _request = null;
+            _scanGeneration = -1;
         }
     }
 
@@ -71,15 +76,21 @@ internal static class AnomalyTerminalHook
 
     static object RequestPageUnlocked()
     {
+        var generation = AssemblyDiscovery.Generation;
+        if (_requestFolder != null || _request != null)
+            return RequestBoundPageUnlocked();
+        if (_scanGeneration == generation)
+            return null;
         Assembly[] assemblies;
         try
         {
-            assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            assemblies = AssemblyDiscovery.Snapshot();
         }
         catch
         {
             return null;
         }
+        _scanGeneration = generation;
 
         foreach (var assembly in assemblies)
         {
@@ -96,25 +107,31 @@ internal static class AnomalyTerminalHook
                 continue;
             }
 
-            var requestFolder = FindStatic(registry, "RequestFolderPage", typeof(string), typeof(string));
-            var request = FindStatic(registry, "RequestPage", typeof(string));
-            if (requestFolder == null && request == null)
+            _requestFolder = FindStatic(registry, "RequestFolderPage", typeof(string), typeof(string));
+            _request = FindStatic(registry, "RequestPage", typeof(string));
+            if (_requestFolder == null && _request == null)
                 continue;
-
-            try
-            {
-                if (requestFolder != null)
-                    return requestFolder.Invoke(null, new object[] { FolderTitle, SettingsPage });
-                return request.Invoke(null, new object[] { PageTitle });
-            }
-            catch (Exception e)
-            {
-                DebugLog.Write("Anomaly RequestPage: " + e.GetType().Name + ": " + e.Message);
-                return null;
-            }
+            return RequestBoundPageUnlocked();
         }
 
         return null;
+    }
+
+    static object RequestBoundPageUnlocked()
+    {
+        try
+        {
+            // The registry can exist before the world/Rich HUD page is ready.
+            // Retry requests without re-scanning immutable assembly metadata.
+            return _requestFolder != null
+                ? _requestFolder.Invoke(null, new object[] { FolderTitle, SettingsPage })
+                : _request.Invoke(null, new object[] { PageTitle });
+        }
+        catch (Exception e)
+        {
+            DebugLog.Write("Anomaly RequestPage: " + e.GetType().Name + ": " + e.Message);
+            return null;
+        }
     }
 
     static void Populate(object page)

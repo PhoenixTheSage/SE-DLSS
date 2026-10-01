@@ -16,6 +16,8 @@ internal static class PeerAntiAliasing
     static MethodInfo _getChoice;
     static MethodInfo _applyChoice;
     static long? _graphicsKey;
+    static readonly object Gate = new();
+    static int _scanGeneration = -1;
 
     public static bool Present
     {
@@ -85,48 +87,66 @@ internal static class PeerAntiAliasing
 
     static void Ensure()
     {
-        if (_type != null)
-            return;
-
-        Type found = null;
-        try
+        lock (Gate)
         {
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            if (_type != null)
+                return;
+            var generation = AssemblyDiscovery.Generation;
+            if (_scanGeneration == generation)
+                return;
+
+            Type found = null;
+            try
             {
-                if (assembly == null)
-                    continue;
-                Type type;
-                try
+                foreach (var assembly in AssemblyDiscovery.Snapshot())
                 {
-                    type = assembly.GetType(TypeName, throwOnError: false, ignoreCase: false);
-                }
-                catch
-                {
-                    continue;
-                }
+                    if (assembly == null)
+                        continue;
+                    Type type;
+                    try
+                    {
+                        type = assembly.GetType(TypeName, throwOnError: false, ignoreCase: false);
+                    }
+                    catch
+                    {
+                        continue;
+                    }
 
-                if (type == null)
-                    continue;
-                found = type;
-                break;
+                    if (type == null)
+                        continue;
+                    found = type;
+                    break;
+                }
             }
+            catch
+            {
+                return;
+            }
+            _scanGeneration = generation;
+
+            if (found == null)
+                return;
+
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.Static;
+            _canOffer = found.GetMethod("CanOffer", flags, null, Type.EmptyTypes, null);
+            _getChoice = found.GetMethod("GetChoice", flags, null, Type.EmptyTypes, null);
+            _applyChoice = found.GetMethod("ApplyChoice", flags, null, new[] { typeof(string) }, null);
+            var key = found.GetField("GraphicsComboKey", flags);
+            if (key != null && key.FieldType == typeof(long))
+                _graphicsKey = (long)key.GetValue(null);
+            _type = found;
+            DebugLog.Write("handshake peer " + TypeName + " key=" + GraphicsComboKey);
         }
-        catch
+    }
+
+    internal static void Reset()
+    {
+        lock (Gate)
         {
-            return;
+            _type = null;
+            _canOffer = _getChoice = _applyChoice = null;
+            _graphicsKey = null;
+            _scanGeneration = -1;
         }
-
-        if (found == null)
-            return;
-
-        _type = found;
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static;
-        _canOffer = found.GetMethod("CanOffer", flags, null, Type.EmptyTypes, null);
-        _getChoice = found.GetMethod("GetChoice", flags, null, Type.EmptyTypes, null);
-        _applyChoice = found.GetMethod("ApplyChoice", flags, null, new[] { typeof(string) }, null);
-        var key = found.GetField("GraphicsComboKey", flags);
-        if (key != null && key.FieldType == typeof(long))
-            _graphicsKey = (long)key.GetValue(null);
-        DebugLog.Write("handshake peer " + TypeName + " key=" + GraphicsComboKey);
     }
 }

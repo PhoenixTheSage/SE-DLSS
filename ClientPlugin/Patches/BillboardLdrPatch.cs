@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using ClientPlugin.Dlss;
 using HarmonyLib;
@@ -440,10 +441,10 @@ internal static class BillboardOutputPass
         if (!HasBucket(bucket))
             return true;
 
+        var outputDepth = DlssRuntime.TryAcquireOutputDepth(sceneDepth, target.Size);
+        // The native depth pass clears both D3D state and Keen's state cache.
         rc.SetViewport(0f, 0f, target.Size.X, target.Size.Y);
         rc.SetBlendState(MyBlendStateManager.BlendAlphaPremult);
-
-        var outputDepth = DlssRuntime.TryAcquireOutputDepth(sceneDepth, target.Size);
         if (outputDepth != null)
         {
             DebugLog.WriteFrame("Billboard LDR upsampled depth dest=" + target.Size + " src=" + sceneDepth.Size);
@@ -759,6 +760,7 @@ internal static class BillboardOutputPass
                " bucketBatches=" + buckets;
     }
 
+    [Conditional("DEBUG")]
     public static void LogHudOnce(string message)
     {
         // rebuild / present alternate every frame; do not write SpaceEngineers.log.

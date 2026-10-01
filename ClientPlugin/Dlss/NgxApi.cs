@@ -53,8 +53,10 @@ internal static class NgxApi
     private static uint _outW;
     private static uint _outH;
     private static int _createFlags = -1;
+#if DEBUG
     private static string _lastEvalLog;
     private static bool _loggedEvalInputs;
+#endif
     private static IntPtr _projectIdNative;
     private static IntPtr _engineVersionNative;
     private static IntPtr _logPathNative;
@@ -365,9 +367,6 @@ internal static class NgxApi
             parameters.SetD3D11(NgxNames.MotionVectors, motion);
         if (biasCurrentColorMask != IntPtr.Zero)
             parameters.SetD3D11(NgxNames.BiasCurrentColorMask, biasCurrentColorMask);
-        var colorGet = parameters.GetD3D11(NgxNames.Color, out var colorParameter);
-        var outputGet = parameters.GetD3D11(NgxNames.Output, out var outputParameter);
-        var depthGet = parameters.GetD3D11(NgxNames.Depth, out var depthParameter);
         var motionGet = parameters.GetD3D11(NgxNames.MotionVectors, out var motionParameter);
         parameters.Set(NgxNames.JitterOffsetX, jitterX);
         parameters.Set(NgxNames.JitterOffsetY, jitterY);
@@ -378,35 +377,45 @@ internal static class NgxApi
         parameters.Set(NgxNames.RenderSubrectWidth, renderWidth);
         parameters.Set(NgxNames.RenderSubrectHeight, renderHeight);
 
-        var packet = DlssD3d.DescribeContext(device, context) +
-                     " render=" + renderWidth + "x" + renderHeight +
-                     " jitter=" + jitterX.ToString("0.###") + "," + jitterY.ToString("0.###") +
-                     " reset=" + reset +
-                     " sharp=" + sharpness.ToString("0.###") +
-                     " color=" + DlssD3d.Describe(color) +
-                     " depth=" + DlssD3d.Describe(depth) +
-                     " mv=" + DlssD3d.Describe(motion) +
-                     " bias=" + DlssD3d.Describe(biasCurrentColorMask) +
-                     " dest=" + destDesc +
-                     " evalOut=" + DlssD3d.Describe(evalOutput, copyBack ? null : output) +
-                     " copyBack=" + (copyBack ? 1 : 0) +
-                     " sameColorOut=" + (color.NativePointer == evalOutput ? 1 : 0) +
-                     " feature=0x" + _dlss.ToInt64().ToString("X") +
-                     " params=0x" + parameters.Pointer.ToInt64().ToString("X") +
-                     " initDev=0x" + _devicePtr.ToInt64().ToString("X") +
-                     " map=color:0x" + colorParameter.ToInt64().ToString("X") +
-                     "/0x" + ((uint)colorGet).ToString("X8") +
-                     " output:0x" + outputParameter.ToInt64().ToString("X") +
-                     "/0x" + ((uint)outputGet).ToString("X8") +
-                     " depth:0x" + depthParameter.ToInt64().ToString("X") +
-                     "/0x" + ((uint)depthGet).ToString("X8") +
-                     " mv:0x" + motionParameter.ToInt64().ToString("X") +
-                     "/0x" + ((uint)motionGet).ToString("X8");
+        // Build full resource diagnostics only for an error or the first Debug
+        // submission. Keep the actual MV readback in the Release status snapshot.
+        string DescribeInputs()
+        {
+            var colorGet = parameters.GetD3D11(NgxNames.Color, out var colorParameter);
+            var outputGet = parameters.GetD3D11(NgxNames.Output, out var outputParameter);
+            var depthGet = parameters.GetD3D11(NgxNames.Depth, out var depthParameter);
+            return DlssD3d.DescribeContext(device, context) +
+                         " render=" + renderWidth + "x" + renderHeight +
+                         " jitter=" + jitterX.ToString("0.###") + "," + jitterY.ToString("0.###") +
+                         " reset=" + reset +
+                         " sharp=" + sharpness.ToString("0.###") +
+                         " color=" + DlssD3d.Describe(color) +
+                         " depth=" + DlssD3d.Describe(depth) +
+                         " mv=" + DlssD3d.Describe(motion) +
+                         " bias=" + DlssD3d.Describe(biasCurrentColorMask) +
+                         " dest=" + destDesc +
+                         " evalOut=" + DlssD3d.Describe(evalOutput, copyBack ? null : output) +
+                         " copyBack=" + (copyBack ? 1 : 0) +
+                         " sameColorOut=" + (color.NativePointer == evalOutput ? 1 : 0) +
+                         " feature=0x" + _dlss.ToInt64().ToString("X") +
+                         " params=0x" + parameters.Pointer.ToInt64().ToString("X") +
+                         " initDev=0x" + _devicePtr.ToInt64().ToString("X") +
+                         " map=color:0x" + colorParameter.ToInt64().ToString("X") +
+                         "/0x" + ((uint)colorGet).ToString("X8") +
+                         " output:0x" + outputParameter.ToInt64().ToString("X") +
+                         "/0x" + ((uint)outputGet).ToString("X8") +
+                         " depth:0x" + depthParameter.ToInt64().ToString("X") +
+                         "/0x" + ((uint)depthGet).ToString("X8") +
+                         " mv:0x" + motionParameter.ToInt64().ToString("X") +
+                         "/0x" + ((uint)motionGet).ToString("X8");
+        }
+#if DEBUG
         if (!_loggedEvalInputs)
         {
             _loggedEvalInputs = true;
-            DebugLog.Write("Evaluate inputs " + packet);
+            DebugLog.Write("Evaluate inputs " + DescribeInputs());
         }
+#endif
 
         DlssD3d.UnbindPipeline(context);
         var evaluate = _driver?.EvaluateFeature;
@@ -426,7 +435,7 @@ internal static class NgxApi
         if (NgxResult.Failed(result))
         {
             SetError("EvaluateFeature failed (0x" + ((uint)result).ToString("X8") + " " +
-                     NgxResult.Name(result) + ") " + packet + " ngx=" + NgxLog.LastLines(6));
+                     NgxResult.Name(result) + ") " + DescribeInputs() + " ngx=" + NgxLog.LastLines(6));
             DebugLog.Write(LastError);
             return false;
         }
@@ -434,6 +443,7 @@ internal static class NgxApi
         if (copyBack)
             DlssD3d.CopyEvalOutput(context, output);
 
+#if DEBUG
         var evalLog = "Evaluate ok render=" + renderWidth + "x" + renderHeight + " copyBack=" +
                       (copyBack ? 1 : 0) + " dest=" + destDesc;
         if (!string.Equals(_lastEvalLog, evalLog, StringComparison.Ordinal))
@@ -441,6 +451,7 @@ internal static class NgxApi
             _lastEvalLog = evalLog;
             DebugLog.Write(evalLog);
         }
+#endif
 
         SetError("ok");
         return true;
@@ -494,8 +505,10 @@ internal static class NgxApi
                 _driver = null;
                 _featureInfo?.Dispose();
                 _featureInfo = null;
+#if DEBUG
                 _lastEvalLog = null;
                 _loggedEvalInputs = false;
+#endif
                 NgxLog.Clear();
                 LastVerdict = NgxSupportVerdict.Pending("shutdown");
                 SetError("shutdown");

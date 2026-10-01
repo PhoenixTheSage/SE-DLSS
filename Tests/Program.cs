@@ -1,6 +1,8 @@
 using System;
 using System.Reflection;
+using System.IO;
 using ClientPlugin.Dlss;
+using ClientPlugin.RichHud;
 
 public static class Program
 {
@@ -42,6 +44,7 @@ public static class Program
         Assert(VelocityAcceptance.ResetReason(true,false,false,false,false,false).Contains("invalid-history"), "resize resets");
         Assert(VelocityAcceptance.ResetReason(false,false,true,false,true,false) == "source-change", "source switch resets");
         TestNgxSupportClassifier();
+        TestDiscovery();
         Console.WriteLine("All consumer contract and reset tests passed. GPU/visual acceptance remains manual.");
     }
     static void TestNgxSupportClassifier()
@@ -71,6 +74,38 @@ public static class Program
     static bool Read(out IntPtr p) => AnomalyHook.TryGetLive(1280,720,out p,out _);
     static void Set(string name, object value) => typeof(AnomalyHook).GetField(name, BindingFlags.NonPublic|BindingFlags.Static).SetValue(null,value);
     static void Assert(bool ok,string name) { if (!ok) throw new Exception(name); Console.WriteLine("PASS " + name); }
+
+    static void TestDiscovery()
+    {
+        AnomalyHook.Reset(); PeerAntiAliasing.Reset(); AnomalyTerminalHook.Reset();
+        AnomalyHook.Probe();
+        Assert(!AnomalyHook.RegistryFound && !PeerAntiAliasing.Present && !AnomalyTerminalHook.TryInstall(), "optional plugins absent");
+        // Warm lazy runtime dependencies before checking steady-state allocation.
+        for (int i=0;i<100;i++) AnomalyHook.SyncUpscaleClaim();
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for (int i=0;i<1000;i++) AnomalyHook.SyncUpscaleClaim();
+        Assert(GC.GetAllocatedBytesForCurrentThread()-before==0, "absent Anomaly repeated claim checks allocate zero");
+        var fixture=Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory,"DiscoveryFixture.dll"));
+        Assert(AnomalyHook.TryGetLive(1280,720,out var p,out _) && p.ToInt64()==789, "late-loaded Anomaly attaches after negative cache");
+        Assert(AnomalyHook.HasDisplayTenant, "late-loaded Display tenant discovered");
+        Assert(PeerAntiAliasing.Present && PeerAntiAliasing.CanOffer && PeerAntiAliasing.GetChoice()=="Off", "late-loaded FRS attaches after negative cache");
+        var terminal=fixture.GetType("ClientPlugin.RichHud.TerminalConfigRegistry");
+        Assert(!AnomalyTerminalHook.TryInstall(), "terminal registry can be loaded before world ready");
+        int requests=(int)terminal.GetField("RequestCount").GetValue(null);
+        terminal.GetField("Ready").SetValue(null,true);
+        Assert(AnomalyTerminalHook.TryInstall() && (int)terminal.GetField("RequestCount").GetValue(null)==requests+1,
+            "terminal page retries cached registry when world becomes ready");
+        var page=terminal.GetField("LastPage").GetValue(null);
+        Assert((int)page.GetType().GetField("Controls").GetValue(page)==6, "late terminal page populated once");
+        var registry=fixture.GetType("ClientPlugin.Velocity.VelocityRegistry");
+        registry.GetField("ThrowOnRead").SetValue(null,true);
+        Assert(!AnomalyHook.TryGetLive(1280,720,out _,out _), "transient producer exception fails closed");
+        registry.GetField("ThrowOnRead").SetValue(null,false);
+        Assert(AnomalyHook.TryGetLive(1280,720,out p,out _) && p.ToInt64()==789, "producer binding recovers without another assembly load");
+        AnomalyHook.Reset(); PeerAntiAliasing.Reset(); AnomalyTerminalHook.Reset();
+        Assert(AnomalyHook.TryGetLive(1280,720,out _,out _) && PeerAntiAliasing.Present && AnomalyTerminalHook.TryInstall(),
+            "explicit reset rediscovers existing optional plugins");
+    }
 }
 public class Buffer
 {
@@ -104,4 +139,19 @@ namespace VRage.Utils
 namespace VRage.Render11.Resources
 {
     public interface ISrvBindable { }
+}
+namespace ClientPlugin.RichHud
+{
+    public static class RichHudOptions
+    {
+        public static AntiAliasingChoice GetAntiAliasing() => AntiAliasingChoice.Off;
+        public static DlssMode GetMode() => DlssMode.Quality;
+        public static DlssModel GetModel() => DlssModel.LatestModel;
+        public static float GetSharpness() => .5f;
+        public static void SetAntiAliasing(AntiAliasingChoice value) { }
+        public static void SetMode(DlssMode value) { }
+        public static void SetModel(DlssModel value) { }
+        public static void SetSharpness(float value) { }
+        public static void ShowStatus() { }
+    }
 }

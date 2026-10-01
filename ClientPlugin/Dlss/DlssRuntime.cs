@@ -48,7 +48,7 @@ public static class DlssRuntime
     private static bool _resetHistory = true;
     private static bool _ownsInternalDrs;
     private static volatile bool _pluginsReady;
-    private static int _consecutiveEvaluateFails;
+    private static readonly EvaluationRecovery Recovery = new();
     private static Vector2I _cachedOutput;
 #if DEBUG
     private static string _lastPrepareLog;
@@ -62,7 +62,7 @@ public static class DlssRuntime
         get
         {
             var config = Config.Current;
-            if (config == null || config.AntiAliasing != AntiAliasingChoice.DLSS)
+            if (config == null || config.AntiAliasing != AntiAliasingChoice.DLSS || Recovery.Stopped)
                 return false;
             GpuSupport.TryProbe();
             if (!GpuSupport.CanAttemptDlss)
@@ -73,7 +73,8 @@ public static class DlssRuntime
         }
     }
 
-    public static bool IsLive => WantsDlss && NgxHost.IsReady && !MyRender11.MultisamplingEnabled;
+    public static bool IsLive => WantsDlss && !Recovery.BypassThisFrame &&
+        NgxHost.IsReady && !MyRender11.MultisamplingEnabled;
 
     /// <summary>
     /// HdrRender (or another Display tenant) owns present. Do not intercept
@@ -157,7 +158,7 @@ public static class DlssRuntime
     {
         _configChanged = true;
         _resetHistory = true;
-        _consecutiveEvaluateFails = 0;
+        Recovery.Reset();
         LastEvaluateFailed = false;
         Jitter.Reset();
         AnomalyHook.InvalidateHistory();
@@ -228,7 +229,7 @@ public static class DlssRuntime
         LastBindingEvidence = BindingContext = _lastVelocitySource = null;
         _evaluateAttempt = _renderFrame = 0;
         _evaluatedWidth = _evaluatedHeight = 0;
-        _consecutiveEvaluateFails = 0;
+        Recovery.Reset();
         _pluginsReady = false;
         AnomalyHook.Reset();
 #if DEBUG
@@ -403,6 +404,7 @@ public static class DlssRuntime
 
     public static void BeginFrameResources()
     {
+        Recovery.BeginFrame();
         _outputDepthReady = false;
         UsedReactiveMask = false;
         _renderFrame++;
@@ -562,7 +564,6 @@ public static class DlssRuntime
         if (!TryEvaluate(dest, source))
         {
             DebugLog.Write("ToneMapping HDR evaluate failed src=" + source.Size + " dest=" + dest.Size);
-            ReleaseHdrOutput();
             return false;
         }
 
@@ -581,6 +582,18 @@ public static class DlssRuntime
         DebugLog.WriteFrame("ToneMapping HDR evaluate src=" + DescribeResource(source) +
                             " dest=" + DescribeResource(dest));
         return true;
+    }
+
+    internal static void BypassFailedFrame(bool fatal = false)
+    {
+        Recovery.FailFrame(fatal);
+        LastEvaluateFailed = true;
+        _resetHistory = true;
+        Jitter.Reset();
+        // Anomaly's later tonemap prefix/postfix can now grade LBuffer without
+        // an upscaler. Restore native DRS at the next scene boundary, not here:
+        // resizing now would destroy the current scene's GBuffer.
+        AnomalyHook.SyncUpscaleClaim();
     }
 
     public static IBorrowedDepthStencilTexture TryAcquireOutputDepth(IDepthStencil source, Vector2I size)
@@ -796,9 +809,9 @@ public static class DlssRuntime
 
     public static bool TryEvaluate(IResource destination, ISrvBindable source)
     {
-        if (!IsLive || _consecutiveEvaluateFails >= 3)
+        if (!IsLive)
         {
-            DebugLog.WriteFrame("TryEvaluate skipped live=" + IsLive + " fails=" + _consecutiveEvaluateFails);
+            DebugLog.WriteFrame("TryEvaluate skipped live=" + IsLive + " fails=" + Recovery.ConsecutiveFailures);
             return false;
         }
         LastEvaluateFailed = false;
@@ -910,16 +923,16 @@ public static class DlssRuntime
             {
                 _resetHistory = true;
                 LastEvaluateFailed = true;
-                _consecutiveEvaluateFails++;
+                BypassFailedFrame();
                 MyLog.Default.Warning("DLSS evaluate failed: " + NgxHost.LastError);
-                DebugLog.Write("TryEvaluate fail #" + _consecutiveEvaluateFails +
+                DebugLog.Write("TryEvaluate fail #" + Recovery.ConsecutiveFailures +
                                " dest=" + destination.Size + " src=" + source.Size + " " + NgxHost.LastError);
-                if (_consecutiveEvaluateFails >= 3)
+                if (Recovery.Stopped)
                     MyLog.Default.Warning("DLSS: stopping evaluate until anti-aliasing settings change");
             }
             else
             {
-                _consecutiveEvaluateFails = 0;
+                Recovery.Succeed();
                 EvaluateCount++;
                 DebugLog.WriteFrame("TryEvaluate ok dest=" + destination.Size.X + "x" + destination.Size.Y +
                                     " src=" + source.Size.X + "x" + source.Size.Y +
@@ -935,7 +948,7 @@ public static class DlssRuntime
         {
             _resetHistory = true;
             LastEvaluateFailed = true;
-            _consecutiveEvaluateFails = 3;
+            BypassFailedFrame(fatal: true);
             NgxHost.LastError = e.GetType().Name + ": " + e.Message;
             MyLog.Default.Error("DLSS evaluate threw: " + e);
             DebugLog.Write("TryEvaluate threw " + e);

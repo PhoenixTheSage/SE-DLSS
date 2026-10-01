@@ -22,6 +22,11 @@ conventions, all four current probes, unknown probe metadata, resize rejection,
 resource replacement, invalid history, unavailable/null buffers, cuts and source resets.
 It does not exercise D3D, NGX, or certify rendered image quality.
 
+The discovery checks also cover absent integrations without steady allocations,
+late assembly loading, FRS handshake discovery, delayed terminal availability,
+transient producer getter failure and explicit reset. See
+[rendering regressions](RENDERING-REGRESSION.md) for the separate D3D11 tests.
+
 ## In-game acceptance (pending)
 
 Use the same scene, DLSS mode, jitter settings and exposure for every comparison.

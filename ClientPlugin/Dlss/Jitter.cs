@@ -15,6 +15,10 @@ internal static class Jitter
 
     private static int _frameIndex;
     private static bool _applied;
+    private static bool _hasProjectionSample;
+    private static Matrix _previousProjectionAt0;
+    private static Vector3D _projectionCameraPos;
+    private static Vector3D _previousProjectionCameraPos;
     private static Vector3D _previousCameraPos;
     private static Vector3 _previousForward;
     private static float _previousFovV;
@@ -40,6 +44,9 @@ internal static class Jitter
         HasPrevious = false;
         _applied = false;
         _hasCameraSample = false;
+        _hasProjectionSample = false;
+        _previousProjectionAt0 = default;
+        _projectionCameraPos = _previousProjectionCameraPos = default;
         OffsetX = 0f;
         OffsetY = 0f;
         JitteredInvViewProjection = default(Matrix);
@@ -49,11 +56,13 @@ internal static class Jitter
 
     public static void BeginFrame()
     {
-        PreviousViewProjection = UnjitteredViewProjection;
+        _previousProjectionAt0 = UnjitteredViewProjection;
+        PreviousViewProjection = _previousProjectionAt0;
+        _previousProjectionCameraPos = _projectionCameraPos;
         OffsetX = Halton(_frameIndex, 2) - 0.5f;
         OffsetY = Halton(_frameIndex, 3) - 0.5f;
         _frameIndex++;
-        HasPrevious = _frameIndex > 1;
+        HasPrevious = _hasProjectionSample;
     }
 
     public static bool ConsumeCameraCut()
@@ -107,6 +116,13 @@ internal static class Jitter
         _savedViewProjectionD = env.ViewProjectionD;
         _savedInvViewProjectionD = env.InvViewProjectionD;
         UnjitteredViewProjection = env.ViewProjectionAt0;
+        // At0 matrices use camera-relative coordinates. Change origins before
+        // projecting into the previous view, subtracting in double precision.
+        if (HasPrevious)
+            PreviousViewProjection = PreviousFromCurrentOrigin(
+                _previousProjectionAt0, env.CameraPosition, _previousProjectionCameraPos);
+        _projectionCameraPos = env.CameraPosition;
+        _hasProjectionSample = true;
 
         GetProjectionNdc(out var ndcX, out var ndcY);
         env.Projection.M31 += ndcX;
@@ -155,6 +171,10 @@ internal static class Jitter
         dest[8] = matrix.M31; dest[9] = matrix.M32; dest[10] = matrix.M33; dest[11] = matrix.M34;
         dest[12] = matrix.M41; dest[13] = matrix.M42; dest[14] = matrix.M43; dest[15] = matrix.M44;
     }
+
+    internal static Matrix PreviousFromCurrentOrigin(Matrix previousViewProjection,
+        Vector3D currentOrigin, Vector3D previousOrigin) =>
+        Matrix.CreateTranslation((Vector3)(currentOrigin - previousOrigin)) * previousViewProjection;
 
     private static float Halton(int index, int baseValue)
     {

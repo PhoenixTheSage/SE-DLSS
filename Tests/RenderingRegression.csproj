@@ -1,0 +1,27 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>obj/RenderingRegression/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk"/>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <OutputPath>bin/RenderingRegression/$(Configuration)/</OutputPath>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="RenderingRegression.cs"/>
+    <Compile Include="RenderingStubs.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/EvaluationRecovery.cs" Link="EvaluationRecovery.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/Jitter.cs" Link="Jitter.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/DlssD3d.cs" Link="DlssD3d.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/ShaderBytecode.cs" Link="ShaderBytecode.cs"/>
+    <Compile Include="../ClientPlugin/Patches/ToneMappingPatch.cs" Link="ToneMappingPatch.cs"/>
+    <Reference Include="VRage.Math"><HintPath>$(Bin64)/VRage.Math.dll</HintPath></Reference>
+    <Reference Include="SharpDX"><HintPath>$(Bin64)/SharpDX.dll</HintPath></Reference>
+    <Reference Include="SharpDX.Direct3D11"><HintPath>$(Bin64)/SharpDX.Direct3D11.dll</HintPath></Reference>
+    <Reference Include="SharpDX.DXGI"><HintPath>$(Bin64)/SharpDX.DXGI.dll</HintPath></Reference>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2"/>
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk"/>
+</Project>

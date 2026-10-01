@@ -3,7 +3,17 @@
 <ItemGroup>
     <Compile Include="Program.cs"/>
     <Compile Include="../ClientPlugin/Dlss/AnomalyHook.cs" Link="AnomalyHook.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/AssemblyDiscovery.cs" Link="AssemblyDiscovery.cs"/>
     <Compile Include="../ClientPlugin/Dlss/VelocityAcceptance.cs" Link="VelocityAcceptance.cs"/>
     <Compile Include="../ClientPlugin/Dlss/NgxSupport.cs" Link="NgxSupport.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/PeerAntiAliasing.cs" Link="PeerAntiAliasing.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/AntiAliasingChoice.cs" Link="AntiAliasingChoice.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/DlssMode.cs" Link="DlssMode.cs"/>
+    <Compile Include="../ClientPlugin/Dlss/DlssModel.cs" Link="DlssModel.cs"/>
+    <Compile Include="../ClientPlugin/RichHud/AnomalyTerminalHook.cs" Link="AnomalyTerminalHook.cs"/>
+    <ProjectReference Include="DiscoveryFixture/DiscoveryFixture.csproj" ReferenceOutputAssembly="false"/>
   </ItemGroup>
+  <Target Name="CopyDiscoveryFixture" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/DiscoveryFixture/bin/$(Configuration)/net10.0/DiscoveryFixture.dll" DestinationFolder="$(OutputPath)"/>
+  </Target>
 </Project>

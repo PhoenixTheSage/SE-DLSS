@@ -58,7 +58,7 @@ internal static class AnomalyHook
     private static PropertyInfo _historyValid;
     private static PropertyInfo _srv;
     private static bool _claimedUpscale;
-    private static bool _loadHooked;
+    private static int _scanGeneration = -1;
     private static bool _loggedFound;
     private static bool _loggedMissing;
     private static bool _loggedUnavailable;
@@ -136,7 +136,6 @@ internal static class AnomalyHook
     {
         lock (Gate)
         {
-            EnsureLoadHook();
             if (_activeProperty == null || _catalogActive == null ||
                 (_notifyUpscale == null && _notifyUpscale2 == null) ||
                 _invalidateHistory == null || _velocitySource == null)
@@ -153,7 +152,6 @@ internal static class AnomalyHook
     {
         lock (Gate)
         {
-            EnsureLoadHook();
             if (_claimUpscale == null && _releaseUpscale == null)
                 ScanAssembliesUnlocked();
             SyncClaimUnlocked();
@@ -173,20 +171,7 @@ internal static class AnomalyHook
     {
         lock (Gate)
         {
-            if (_loadHooked)
-            {
-                try
-                {
-                    AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoad;
-                }
-                catch
-                {
-                    // ignored
-                }
-
-                _loadHooked = false;
-            }
-
+            _scanGeneration = -1;
             TryReleaseUpscaleUnlocked();
             ClearAccessors();
             _activeProperty = null;
@@ -496,6 +481,7 @@ internal static class AnomalyHook
                 {
                     ClearAccessors();
                     _activeProperty = null;
+                    _scanGeneration = -1;
                 }
 
                 DebugLog.Write("Anomaly Active read failed: " + e.GetType().Name + ": " + e.Message);
@@ -542,6 +528,7 @@ internal static class AnomalyHook
             {
                 ClearAccessors();
                 _catalogActive = null;
+                _scanGeneration = -1;
             }
 
             DebugLog.Write("Anomaly catalog read failed: " + e.GetType().Name + ": " + e.Message);
@@ -598,33 +585,21 @@ internal static class AnomalyHook
         return true;
     }
 
-    private static void EnsureLoadHook()
-    {
-        if (_loadHooked)
-            return;
-        AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
-        _loadHooked = true;
-    }
-
-    private static void OnAssemblyLoad(object sender, AssemblyLoadEventArgs args)
-    {
-        if (args?.LoadedAssembly == null)
-            return;
-        lock (Gate)
-            TryBindUnlocked(args.LoadedAssembly);
-    }
-
     private static void ScanAssembliesUnlocked()
     {
+        var generation = AssemblyDiscovery.Generation;
+        if (_scanGeneration == generation)
+            return;
         Assembly[] assemblies;
         try
         {
-            assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            assemblies = AssemblyDiscovery.Snapshot();
         }
         catch
         {
             return;
         }
+        _scanGeneration = generation;
 
         foreach (var assembly in assemblies)
         {

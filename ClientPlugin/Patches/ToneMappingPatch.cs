@@ -29,11 +29,11 @@ internal static class ToneMappingPatch
         {
             if (!DlssRuntime.TryEvaluateHdrDisplay())
             {
-                // Do not run Keen's SDR operator onto an scRGB dest — that
-                // clips peaks and is what Show Status reported as LDR.
-                DebugLog.Write("ToneMapping skip Keen SDR after HDR evaluate miss");
-                __result = DlssRuntime.AcquireHdrOutput();
-                return false;
+                DlssRuntime.BypassFailedFrame();
+                // Yield to Anomaly's Display-without-upscale prefix (Priority.Last)
+                // or the installed native HDR owner, never return an unwritten RT.
+                DebugLog.Write("ToneMapping yield HDR display after evaluate miss");
+                return true;
             }
             __result = DlssRuntime.AcquireHdrOutput();
             return false;
@@ -41,8 +41,8 @@ internal static class ToneMappingPatch
         catch (Exception e)
         {
             LogOnce(e);
-            __result = DlssRuntime.AcquireHdrOutput();
-            return false;
+            DlssRuntime.BypassFailedFrame(fatal: true);
+            return true;
         }
     }
 
