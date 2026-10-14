@@ -98,11 +98,11 @@ public class Config : INotifyPropertyChanged
         if (AnomalyRenderer.AllowDx11Device)
         {
             Dx11Bridge.Call("PrepareStatus");
-            text = Dx11Bridge.Call<string>("StatusText");
+            text = Dx11Bridge.StatusText;
         }
         else
             text = VulkanStatus.CurrentText;
-        MyGuiSandbox.AddScreen(new StatusScreen(text ?? ""));
+        MyGuiSandbox.AddScreen(new StatusScreen(PluginStatusPage.RendererLine + "\n" + (text ?? "No diagnostic report available")));
     }
 
     static bool DenyDlss() =>

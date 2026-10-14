@@ -15,6 +15,7 @@ public static class Dx11Entry
     static Harmony deviceHarmony;
     static bool routed;
     static bool failed;
+    static string initializationError;
 
     public static void OnUpdate()
     {
@@ -29,7 +30,7 @@ public static class Dx11Entry
                 return;
             }
             routed = true;
-            NgxHost.AddSearchPath(Path.GetDirectoryName(typeof(Dx11Entry).Assembly.Location));
+            AddPaths();
             GpuSupport.TryProbe();
             GameAntiAliasing.CoerceUnsupported();
             if (GpuSupport.Probed && !GpuSupport.IsNvidia)
@@ -51,9 +52,19 @@ public static class Dx11Entry
         {
             failed = true;
             var root = e.GetBaseException();
+            initializationError = root.ToString();
             MyLog.Default.Error("DLSS DX11 update failed; device path disabled this session: " +
                                 root.GetType().Name + ": " + root.Message);
         }
+    }
+
+    static void AddPaths()
+    {
+        // A companion rebound to Pulsar's core is loaded from bytes. Its
+        // Location is empty; native assets belong beside the live core.
+        NgxHost.AddSearchPath(Path.GetDirectoryName(typeof(Plugin).Assembly.Location));
+        foreach (var path in Plugin.FeaturePaths)
+            NgxHost.AddSearchPath(path);
     }
 
     public static void OnDispose()
@@ -75,9 +86,11 @@ public static class Dx11Entry
 
     public static void PrepareStatus() => GpuSupport.TryProbe();
 
-    public static string StatusText() => DlssStatus.CurrentText;
+    public static string StatusText() => failed
+        ? "DLSS DX11 initialization failed:\n" + initializationError
+        : DlssStatus.CurrentText;
 
-    public static bool CanOffer() => GpuSupport.CanOfferDlss;
+    public static bool CanOffer() => !failed && GpuSupport.CanOfferDlss;
 
     public static bool DenyDlss() => GpuSupport.Probed && !GpuSupport.CanOfferDlss;
 
@@ -93,5 +106,11 @@ public static class Dx11Entry
 
     public static void ApplyFromUi(AntiAliasingChoice choice) => GameAntiAliasing.ApplyFromUi(choice);
 
-    public static void FillCombo(object combo) => GameAntiAliasing.FillAndBindPluginCombo(combo as MyGuiControlCombobox);
+    public static bool FillCombo(object combo)
+    {
+        if (combo is not MyGuiControlCombobox control)
+            return false;
+        GameAntiAliasing.FillAndBindPluginCombo(control);
+        return true;
+    }
 }

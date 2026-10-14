@@ -96,7 +96,7 @@ public static class Program
         Assert(AnomalyTerminalHook.TryInstall() && (int)terminal.GetField("RequestCount").GetValue(null)==requests+1,
             "terminal page retries cached registry when world becomes ready");
         var page=terminal.GetField("LastPage").GetValue(null);
-        Assert((int)page.GetType().GetField("Controls").GetValue(page)==6, "late terminal page populated once");
+        Assert((int)page.GetType().GetField("Controls").GetValue(page)==5, "late settings page populated once; diagnostics use their own Status page");
         var registry=fixture.GetType("ClientPlugin.Velocity.VelocityRegistry");
         registry.GetField("ThrowOnRead").SetValue(null,true);
         Assert(!AnomalyHook.TryGetLive(1280,720,out _,out _), "transient producer exception fails closed");
@@ -134,7 +134,7 @@ namespace ClientPlugin.Dlss
 }
 namespace VRage.Utils
 {
-    public class MyLog { public static MyLog Default=new(); public void WriteLine(string s) {} public void Warning(string s) {} }
+    public class MyLog { public static MyLog Default=new(); public void WriteLine(string s) {} public void Warning(string s) {} public void Error(string s) {} }
 }
 namespace VRage.Render11.Resources
 {

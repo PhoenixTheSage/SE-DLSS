@@ -156,9 +156,6 @@ internal static class AnomalyTerminalHook
             (Action<float>)RichHudOptions.SetSharpness,
             "Optional sharpening; transformer models may ignore it.",
             0.05f);
-        Invoke(type, page, "Button", "Show Status",
-            (Action)RichHudOptions.ShowStatus,
-            "GPU, NGX support, resolutions, and Anomaly buffer status");
     }
 
     static void Invoke(Type type, object instance, string name, params object[] args)
