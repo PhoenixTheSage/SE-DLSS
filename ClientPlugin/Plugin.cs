@@ -2,18 +2,18 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using ClientPlugin.Dlss;
-using ClientPlugin.Patches;
 using ClientPlugin.RichHud;
 using ClientPlugin.Settings;
 using ClientPlugin.Settings.Layouts;
-using HarmonyLib;
 using Sandbox.Graphics.GUI;
 using VRage.Plugins;
 using VRage.Utils;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("SpaceEngineersDLSS.Dx11")]
+
 #if !LOCAL_BUILD
-[assembly: AssemblyVersion("1.5.1.0")]
-[assembly: AssemblyFileVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 #endif
 
 namespace ClientPlugin;
@@ -25,9 +25,8 @@ public sealed class Plugin : IPlugin
     public static Plugin Instance { get; private set; }
 
     private SettingsGenerator settingsGenerator;
-    private Harmony harmony;
-    private Harmony deviceHarmony;
     private bool disposed;
+    internal static readonly List<string> FeaturePaths = new();
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     public void Init(object gameInstance)
@@ -36,50 +35,22 @@ public sealed class Plugin : IPlugin
         Instance = this;
         settingsGenerator = new SettingsGenerator();
         DebugLog.Open();
-        NgxHost.AddSearchPath(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location));
-        DebugLog.Write("Init search=" + NgxHost.SearchPathSummary());
-
-        GpuSupport.TryProbe();
-        GameAntiAliasing.CoerceUnsupported();
-        AnomalyHook.Probe();
         AnomalyTerminalHook.TryInstall();
-        if (GpuSupport.Probed && !GpuSupport.IsNvidia)
-        {
-            MyLog.Default.WriteLine("DLSS plugin initialized without Harmony patches. GPU: " + GpuSupport.StatusLine);
-            DebugLog.Write("Harmony skipped, non-NVIDIA GPU=" + GpuSupport.StatusLine);
-            return;
-        }
-
-        harmony = new Harmony(Name);
-        harmony.PatchAll(Assembly.GetExecutingAssembly());
-        deviceHarmony = new Harmony(DeviceDisposePatch.HarmonyId);
-        DeviceDisposePatch.Apply(deviceHarmony);
-        AnomalyHook.Probe();
-        AnomalyHook.ClaimUpscale();
-        AnomalyTerminalHook.TryInstall();
-        MyLog.Default.WriteLine("DLSS plugin initialized. GPU: " + GpuSupport.StatusLine);
-        DebugLog.Write("Harmony patched, plugin initialized GPU=" + GpuSupport.StatusLine);
+        if (AnomalyRenderer.Decided && !AnomalyRenderer.AllowDx11Device)
+            MyLog.Default.WriteLine(ClosedRoute("DLSS"));
     }
 
     public void Dispose()
     {
         if (disposed)
             return;
-
         disposed = true;
         DebugLog.Write("Dispose");
-        GameAntiAliasing.Reset();
         PeerAntiAliasing.Reset();
-        BillboardOutputPass.Reset();
-        harmony = null;
-        // Leave Harmony patches in place. Pulsar only disposes plugins at
-        // process exit; UnpatchAll rewrites shared trampolines while other
-        // plugins may still be running. DeviceDisposePatch stays applied so
-        // NGX can shut down when the D3D device is released.
+        if (AnomalyRenderer.AllowDx11Device)
+            Dx11Bridge.Call("OnDispose");
         ConfigStorage.FlushPending(true);
-        DlssRuntime.Shutdown();
         AnomalyTerminalHook.Reset();
-        GpuSupport.Reset();
         settingsGenerator = null;
         if (ReferenceEquals(Instance, this))
             Instance = null;
@@ -90,56 +61,74 @@ public sealed class Plugin : IPlugin
     {
         if (disposed)
             return;
-        // Pulsar finishes every plugin Init before the first Update. NGX D3D11
-        // init must not overlap Anomaly (or other plugins) Harmony.PatchAll.
-        GameAntiAliasing.AlignWithPeer();
         AnomalyTerminalHook.TryInstall();
         ConfigStorage.FlushPending();
-        DlssRuntime.NotifyPluginsReady();
+        RequestRenderer(AnomalyRenderer.AllowGuestWork && Config.Current.Enabled);
+        if (AnomalyRenderer.AllowGuestWork)
+            NgxVulkan.Publish(Config.Current.Enabled, Config.Current.Mode, Config.Current.Model, FeaturePaths);
+        if (!AnomalyRenderer.AllowDx11Device)
+        {
+            if (AnomalyRenderer.AllowGuestWork)
+                VulkanStatus.Sync(Config.Current.Enabled);
+            return;
+        }
+        Dx11Bridge.Call("OnUpdate");
     }
 
-    // ReSharper disable once UnusedMember.Global
     public void OpenConfigDialog()
     {
         var generator = settingsGenerator;
         if (disposed || generator == null)
             return;
-
-        GpuSupport.TryProbe();
-        GameAntiAliasing.AlignConfigWithGame();
-        GameAntiAliasing.AlignWithPeer();
+        if (AnomalyRenderer.AllowDx11Device)
+            Dx11Bridge.Call("PrepareConfig");
         generator.SetLayout<Simple>();
         generator.Dialog.RecreateControls(true);
         MyGuiSandbox.AddScreen(generator.Dialog);
     }
 
-    // ReSharper disable once UnusedMember.Global
     public void LoadAssets(IReadOnlyDictionary<string, string> assets)
     {
         if (disposed || assets == null)
             return;
-
         foreach (var pair in assets)
             AddAssetSearchPath(pair.Value, pair.Key);
         AnomalyTerminalHook.TryInstall();
     }
 
-    // Older Pulsar still calls this when an asset is named AssetFolder.
-    // ReSharper disable once UnusedMember.Global
-    public void LoadAssets(string folder)
+    public void LoadAssets(string folder) => AddAssetSearchPath(folder, null);
+
+    static void RequestRenderer(bool enabled)
     {
-        AddAssetSearchPath(folder, null);
+        if (!AnomalyRenderer.AllowGuestWork)
+            return;
+        foreach (var assembly in System.AppDomain.CurrentDomain.GetAssemblies())
+        {
+            var type = assembly.GetType("ClientPlugin.Shaders.DisplayServices", false);
+            if (type == null)
+                continue;
+            type.GetMethod(enabled ? "Request" : "Release")?.Invoke(null, new object[] { 4 });
+            return;
+        }
     }
 
-    private void AddAssetSearchPath(string path, string name)
+    static string ClosedRoute(string name) =>
+        AnomalyRenderer.LinuxRequiresGuest
+            ? name + ": Linux stays idle until Anomaly's Vulkan guest bus is open"
+            : AnomalyRenderer.AllowGuestWork
+                ? name + ": Vulkan evaluates NGX when nvngx_dlss.dll is next to the plugin. The renderer temporal upscale stays the fallback."
+                : name + ": DX11 device path closed (" + AnomalyRenderer.ActiveName + ")";
+
+    void AddAssetSearchPath(string path, string name)
     {
         if (disposed || string.IsNullOrEmpty(path))
             return;
-
         if (File.Exists(path))
             path = Path.GetDirectoryName(path);
-
-        NgxHost.AddSearchPath(path);
+        if (!string.IsNullOrEmpty(path) && !FeaturePaths.Contains(path))
+            FeaturePaths.Add(path);
+        if (AnomalyRenderer.AllowDx11Device)
+            Dx11Bridge.Call("AddSearchPath", path);
         var label = string.IsNullOrEmpty(name) ? path : name + "=" + path;
         MyLog.Default.WriteLine("DLSS asset: " + label);
         DebugLog.Write("LoadAssets " + label);

@@ -24,7 +24,7 @@ Compat: Certain rendering mods may not play nice until they use Anomaly.
            Sha256="be6e434a94ca32499515eb62ca0e6c274526055d568d0426e4c652dcdfb6ee6e"
            Placement="Bin" />
 
-    <Platforms>Windows</Platforms>
+    <Platforms>Windows,Linux</Platforms>
 
     <!-- Do not list Master or Anomaly here. Anomaly is detected at runtime. -->
 

@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>ClientPlugin</RootNamespace>
+    <AssemblyName>SpaceEngineersDLSS.Dx11</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+    <Bin64 Condition="'$(Bin64)'=='' AND Exists('T:\SteamLibrary\steamapps\common\SpaceEngineers\Bin64')">T:\SteamLibrary\steamapps\common\SpaceEngineers\Bin64</Bin64>
+    <Bin64 Condition="'$(Bin64)'=='' AND Exists('C:\Program Files (x86)\Steam\steamapps\common\SpaceEngineers\Bin64')">C:\Program Files (x86)\Steam\steamapps\common\SpaceEngineers\Bin64</Bin64>
+    <Bin64Dir>$(Bin64)\</Bin64Dir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="ClientPlugin.csproj" />
+    <Compile Include="Dlss\Dx11Entry.cs" />
+    <Compile Include="Dlss\AnomalyHook.cs" />
+    <Compile Include="Dlss\DlssD3d.cs" />
+    <Compile Include="Dlss\DlssRuntime.cs" />
+    <Compile Include="Dlss\DlssStatus.cs" />
+    <Compile Include="Dlss\EvaluationRecovery.cs" />
+    <Compile Include="Dlss\GameAntiAliasing.cs" />
+    <Compile Include="Dlss\GpuSupport.cs" />
+    <Compile Include="Dlss\Jitter.cs" />
+    <Compile Include="Dlss\NgxApi.cs" />
+    <Compile Include="Dlss\NgxDriver.cs" />
+    <Compile Include="Dlss\NgxFeatureInfo.cs" />
+    <Compile Include="Dlss\NgxHost.cs" />
+    <Compile Include="Dlss\NgxLog.cs" />
+    <Compile Include="Dlss\NgxNames.cs" />
+    <Compile Include="Dlss\NgxOleInvoker.cs" />
+    <Compile Include="Dlss\NgxParameter.cs" />
+    <Compile Include="Dlss\NgxSupport.cs" />
+    <Compile Include="Dlss\PersistentLdrTarget.cs" />
+    <Compile Include="Dlss\PostPpHudSpace.cs" />
+    <Compile Include="Dlss\RenderTraceBind.cs" />
+    <Compile Include="Dlss\ShaderBytecode.cs" />
+    <Compile Include="Dlss\VelocityAcceptance.cs" />
+    <Compile Include="Patches\**\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Publicize Include="VRage.Render11" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="SpaceEngineers.Game"><HintPath>$(Bin64Dir)SpaceEngineers.Game.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Sandbox.Common"><HintPath>$(Bin64Dir)Sandbox.Common.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Sandbox.Game"><HintPath>$(Bin64Dir)Sandbox.Game.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Sandbox.Graphics"><HintPath>$(Bin64Dir)Sandbox.Graphics.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="VRage"><HintPath>$(Bin64Dir)VRage.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="VRage.Game"><HintPath>$(Bin64Dir)VRage.Game.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="VRage.Library"><HintPath>$(Bin64Dir)VRage.Library.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="VRage.Math"><HintPath>$(Bin64Dir)VRage.Math.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="VRage.Render"><HintPath>$(Bin64Dir)VRage.Render.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="VRage.Render11"><HintPath>$(Bin64Dir)VRage.Render11.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX"><HintPath>$(Bin64Dir)SharpDX.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX.Direct3D11"><HintPath>$(Bin64Dir)SharpDX.Direct3D11.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX.DXGI"><HintPath>$(Bin64Dir)SharpDX.DXGI.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX.D3DCompiler"><HintPath>$(Bin64Dir)SharpDX.D3DCompiler.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+</Project>

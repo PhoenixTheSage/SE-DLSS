@@ -23,8 +23,8 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
 
     <!-- Default versions; overridden by Version.Build.props  -->
-    <AssemblyVersion>1.5.1.0</AssemblyVersion>
-    <FileVersion>1.5.1.0</FileVersion>
+    <AssemblyVersion>1.6.0.0</AssemblyVersion>
+    <FileVersion>1.6.0.0</FileVersion>
     <PathSeparator Condition="$([MSBuild]::IsOSPlatform('Windows'))">\</PathSeparator>
     <PathSeparator Condition="!$([MSBuild]::IsOSPlatform('Windows'))">/</PathSeparator>
 
@@ -253,10 +253,31 @@
       <HintPath>$(Bin64Dir)VRage.Render.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="VRage.Render11, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null">
-      <HintPath>$(Bin64Dir)VRage.Render11.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
+    <Compile Remove="Dlss\Dx11Entry.cs" />
+    <Compile Remove="Dlss\AnomalyHook.cs" />
+    <Compile Remove="Dlss\DlssD3d.cs" />
+    <Compile Remove="Dlss\DlssRuntime.cs" />
+    <Compile Remove="Dlss\DlssStatus.cs" />
+    <Compile Remove="Dlss\EvaluationRecovery.cs" />
+    <Compile Remove="Dlss\GameAntiAliasing.cs" />
+    <Compile Remove="Dlss\GpuSupport.cs" />
+    <Compile Remove="Dlss\Jitter.cs" />
+    <Compile Remove="Dlss\NgxApi.cs" />
+    <Compile Remove="Dlss\NgxDriver.cs" />
+    <Compile Remove="Dlss\NgxFeatureInfo.cs" />
+    <Compile Remove="Dlss\NgxHost.cs" />
+    <Compile Remove="Dlss\NgxLog.cs" />
+    <Compile Remove="Dlss\NgxNames.cs" />
+    <Compile Remove="Dlss\NgxOleInvoker.cs" />
+    <Compile Remove="Dlss\NgxParameter.cs" />
+    <Compile Remove="Dlss\NgxSupport.cs" />
+    <Compile Remove="Dlss\PersistentLdrTarget.cs" />
+    <Compile Remove="Dlss\PostPpHudSpace.cs" />
+    <Compile Remove="Dlss\RenderTraceBind.cs" />
+    <Compile Remove="Dlss\ShaderBytecode.cs" />
+    <Compile Remove="Dlss\VelocityAcceptance.cs" />
+    <Compile Remove="Patches\**\*.cs" />
+    <Compile Remove="Tools\GameAssembliesToPublicize.cs" />
     <Reference Include="VRage.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null">
       <HintPath>$(Bin64Dir)VRage.Scripting.dll</HintPath>
       <Private>False</Private>
@@ -284,20 +305,6 @@
     </PackageReference>
   </ItemGroup>
 
-  <ItemGroup>
-    <Reference Include="SharpDX">
-      <HintPath>$(Bin64Dir)SharpDX.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="SharpDX.Direct3D11">
-      <HintPath>$(Bin64Dir)SharpDX.Direct3D11.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="SharpDX.DXGI">
-      <HintPath>$(Bin64Dir)SharpDX.DXGI.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
 
   <PropertyGroup>
     <PublicizerClearCacheOnClean>true</PublicizerClearCacheOnClean>
@@ -305,9 +312,6 @@
     <PublicizerLogFilePath>$(MSBuildProjectDirectory)\Krafs.Publicizer.$(TargetFramework).log</PublicizerLogFilePath>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Publicize Include="VRage.Render11"/>
-  </ItemGroup>
 
   <Target Name="VerifyProps" BeforeTargets="BeforeBuild">
     <Exec Condition="$([MSBuild]::IsOSPlatform('Windows'))"

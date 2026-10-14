@@ -13,17 +13,28 @@ public static class AntiAliasingHandshake
     public const string ChoiceFrs = "FRS";
     public const long GraphicsComboKey = 100;
 
-    public static bool CanOffer() => GpuSupport.CanOfferDlss;
+    public static bool CanOffer() =>
+        AnomalyRenderer.AllowDx11Device
+            ? Dx11Bridge.Call<bool>("CanOffer")
+            : !PluginAa.DenyDlss;
 
     public static string GetChoice()
     {
         var config = Config.Current;
         var choice = config == null ? AntiAliasingChoice.Off : config.AntiAliasing;
-        return GameAntiAliasing.ChoiceName(GameAntiAliasing.DisplayedChoice(choice));
+        if (!AnomalyRenderer.AllowDx11Device)
+            return PluginAa.ChoiceName(PluginAa.Displayed(choice));
+        var displayed = Dx11Bridge.Call<AntiAliasingChoice>("DisplayedChoice", choice);
+        return Dx11Bridge.Call<string>("ChoiceName", displayed) ?? PluginAa.ChoiceName(choice);
     }
 
     public static void ApplyChoice(string choice)
     {
-        GameAntiAliasing.ApplyFromPeer(choice);
+        if (AnomalyRenderer.AllowDx11Device)
+        {
+            Dx11Bridge.Call("ApplyFromPeer", choice);
+            return;
+        }
+        PluginAa.ApplyFromPeer(choice);
     }
 }

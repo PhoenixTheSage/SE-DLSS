@@ -35,7 +35,7 @@ public class Config : INotifyPropertyChanged
         get => antiAliasing;
         set
         {
-            if (value == AntiAliasingChoice.DLSS && GpuSupport.Probed && !GpuSupport.CanOfferDlss)
+            if (value == AntiAliasingChoice.DLSS && DenyDlss())
                 value = AntiAliasingChoice.Off;
             SetField(ref antiAliasing, value);
         }
@@ -94,9 +94,21 @@ public class Config : INotifyPropertyChanged
     // ReSharper disable once UnusedMember.Global
     public static void ShowStatus()
     {
-        GpuSupport.TryProbe();
-        MyGuiSandbox.AddScreen(new StatusScreen(DlssStatus.CurrentText));
+        string text;
+        if (AnomalyRenderer.AllowDx11Device)
+        {
+            Dx11Bridge.Call("PrepareStatus");
+            text = Dx11Bridge.Call<string>("StatusText");
+        }
+        else
+            text = VulkanStatus.CurrentText;
+        MyGuiSandbox.AddScreen(new StatusScreen(text ?? ""));
     }
+
+    static bool DenyDlss() =>
+        AnomalyRenderer.AllowDx11Device
+            ? Dx11Bridge.Call<bool>("DenyDlss")
+            : PluginAa.DenyDlss;
 
     #endregion
 
@@ -116,10 +128,10 @@ public class Config : INotifyPropertyChanged
         {
             DebugLog.Write("config " + propertyName + " aa=" + antiAliasing + " mode=" + mode +
                            " model=" + model + " sharpness=" + sharpness);
-            DlssRuntime.NotifyConfigChanged();
+            Dx11Bridge.Call("NotifyConfigChanged");
         }
         if (propertyName == nameof(AntiAliasing) && !SuppressApply)
-            GameAntiAliasing.ApplyFromConfig();
+            Dx11Bridge.Call("ApplyFromConfig");
     }
 
     private void SetField<T>(ref T field, T value, [CallerMemberName] string propertyName = null)
