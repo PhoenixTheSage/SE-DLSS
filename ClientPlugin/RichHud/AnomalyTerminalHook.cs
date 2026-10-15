@@ -19,6 +19,7 @@ internal static class AnomalyTerminalHook
 
     static readonly object Gate = new();
     static bool _installed;
+    static bool _failed;
     static object _page;
     static int _scanGeneration = -1;
     static MethodInfo _requestFolder;
@@ -40,17 +41,34 @@ internal static class AnomalyTerminalHook
             if (_installed)
                 return true;
 
-            var page = RequestPageUnlocked();
-            if (page == null)
-                return false;
+            if (_failed) return false;
+            try
+            {
+                var page = RequestPageUnlocked();
+                if (page == null)
+                    return false;
 
-            Populate(page);
-            _page = page;
-            _installed = true;
-            MyLog.Default.WriteLine("DLSS: Rich HUD page under Anomaly Shaders / " + FolderTitle + " / " + SettingsPage);
-            DebugLog.Write("Anomaly TerminalConfigRegistry page " + PageTitle);
-            return true;
+                Populate(page);
+                _page = page;
+                _installed = true;
+                MyLog.Default.WriteLine("DLSS: Rich HUD page under Anomaly Shaders / " + FolderTitle + " / " + SettingsPage);
+                DebugLog.Write("Anomaly TerminalConfigRegistry page " + PageTitle);
+                return true;
+            }
+            catch (Exception e)
+            {
+                FailUnlocked(e);
+                return false;
+            }
         }
+    }
+
+    static void FailUnlocked(Exception e)
+    {
+        _failed = true;
+        _installed = false;
+        _page = null;
+        DebugLog.FailureOnce("Anomaly terminal disabled for this session", e);
     }
 
     public static void Reset()
@@ -66,12 +84,12 @@ internal static class AnomalyTerminalHook
 
     public static void TryRefresh()
     {
-        object page;
         lock (Gate)
-            page = _page;
-        if (page == null)
-            return;
-        Invoke(page.GetType(), page, "Refresh");
+        {
+            if (_failed || _page == null) return;
+            try { Invoke(_page.GetType(), _page, "Refresh"); }
+            catch (Exception e) { FailUnlocked(e); }
+        }
     }
 
     static object RequestPageUnlocked()
@@ -129,7 +147,7 @@ internal static class AnomalyTerminalHook
         }
         catch (Exception e)
         {
-            DebugLog.Write("Anomaly RequestPage: " + e.GetType().Name + ": " + e.Message);
+            FailUnlocked(e);
             return null;
         }
     }
@@ -163,8 +181,7 @@ internal static class AnomalyTerminalHook
         var method = FindInstance(type, name, args);
         if (method == null)
         {
-            DebugLog.Write("Anomaly terminal missing " + name);
-            return;
+            throw new MissingMethodException(type.FullName, name);
         }
 
         method.Invoke(instance, PadDefaults(method, args));

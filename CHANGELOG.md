@@ -1,5 +1,13 @@
 # SE-DLSS changelog
 
+## 1.6.2 — 2026-10-15
+
+- Remove eager render-thread NGX warm probing so native initialization occurs only when DLSS is selected.
+- Contain terminal population, missing API, request, and refresh exceptions with a session failure latch.
+- Log optional peer, RenderTrace, draw, and completed-frame failures once per site in Release builds without letting logging escape recovery paths.
+- Document private NGX native crash boundaries and HDR, SMAA, and SmoothFrames compatibility expectations.
+- Add controlled Release safety regressions and update consumer acceptance stubs.
+
 ## 1.6.1 — 2026-10-14
 
 - Rebind the DX11 companion to the live shared core in Pulsar source mode and reset assembly resolution on disposal.

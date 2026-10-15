@@ -39,8 +39,9 @@ internal static class PeerAntiAliasing
             {
                 return (bool)_canOffer.Invoke(null, null);
             }
-            catch
+            catch (Exception e)
             {
+                DebugLog.FailureOnce("peer CanOffer", e);
                 return false;
             }
         }
@@ -64,8 +65,9 @@ internal static class PeerAntiAliasing
         {
             return _getChoice.Invoke(null, null) as string;
         }
-        catch
+        catch (Exception e)
         {
+            DebugLog.FailureOnce("peer GetChoice", e);
             return null;
         }
     }
@@ -81,6 +83,7 @@ internal static class PeerAntiAliasing
         }
         catch (Exception e)
         {
+            DebugLog.FailureOnce("peer ApplyChoice", e);
             DebugLog.Write("peer ApplyChoice: " + e.GetType().Name + ": " + e.Message);
         }
     }
@@ -107,8 +110,9 @@ internal static class PeerAntiAliasing
                     {
                         type = assembly.GetType(TypeName, throwOnError: false, ignoreCase: false);
                     }
-                    catch
+                    catch (Exception e)
                     {
+                        DebugLog.FailureOnce("peer type discovery", e);
                         continue;
                     }
 
@@ -118,8 +122,9 @@ internal static class PeerAntiAliasing
                     break;
                 }
             }
-            catch
+            catch (Exception e)
             {
+                DebugLog.FailureOnce("peer assembly discovery", e);
                 return;
             }
             _scanGeneration = generation;

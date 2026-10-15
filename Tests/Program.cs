@@ -124,7 +124,7 @@ public class ProbeConfig
 }
 namespace ClientPlugin.Dlss
 {
-    public static class DebugLog { public static void Write(string s) {} }
+    public static class DebugLog { public static void Write(string s) {} public static void FailureOnce(string site, Exception error) {} }
     public static class DlssRuntime
     {
         public static string LastBindingEvidence;

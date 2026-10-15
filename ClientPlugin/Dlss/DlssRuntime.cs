@@ -125,35 +125,6 @@ public static class DlssRuntime
         DebugLog.Write("plugins ready; NGX init allowed");
     }
 
-    public static void TryWarmProbe()
-    {
-        if (!_pluginsReady || !NgxHost.ShouldWarmProbe)
-            return;
-        GpuSupport.TryProbe();
-        if (!GpuSupport.CanAttemptDlss)
-        {
-            if (GpuSupport.Probed)
-                NgxHost.MarkInitAttempted();
-            return;
-        }
-        if (!NgxHost.HasDlssRedist)
-        {
-            NgxHost.NoteMissingRedist();
-            return;
-        }
-        var device = MyRender11.DeviceInstance;
-        if (device == null || device.IsDisposed)
-            return;
-        try
-        {
-            NgxHost.TryInit(device, MyFileLogPath());
-        }
-        catch (Exception e)
-        {
-            DebugLog.Write("TryWarmProbe: " + e.GetType().Name + ": " + e.Message);
-        }
-    }
-
     public static void NotifyConfigChanged()
     {
         _configChanged = true;

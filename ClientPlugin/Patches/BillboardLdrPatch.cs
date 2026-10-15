@@ -143,6 +143,7 @@ internal static class BillboardOutputPass
         {
             // Postfix runs under Master's DrawUI / ExceptionHandler.Run.
             // A throw here closes the terminal. Log and keep Master alive.
+            DebugLog.FailureOnce("PublishCompletedFrame", e);
             DebugLog.Write("PublishCompletedFrame: " + e);
         }
         finally

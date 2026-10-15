@@ -12,7 +12,9 @@ Adds NVIDIA DLSS and DLAA 4.5 in Space Engineers. NVIDIA RTX required.
 Optional Anomaly Shader Framework supplies object motion to prevent ghosting.
 When Anomaly and Rich HUD Master are loaded, settings also appear under Anomaly Shaders.
 
-Compat: Certain rendering mods may not play nice until they use Anomaly.
+Uses private driver NGX exports (_nvngx.dll on Windows). Native access violations during initialization or teardown can terminate the game and cannot be caught by the plugin. NGX initializes only when DLSS is selected.
+
+Compatibility: HdrRender requires an Anomaly Display tenant for coordinated HDR; otherwise use one or the other. Select only one of SMAA and DLSS. Disable SmoothFrames camera interpolation while DLSS is active.
     </Description>
 
     <SourceDirectories>

@@ -27,6 +27,18 @@ public static class DebugLog
     private static readonly long HeartbeatTicks = Stopwatch.Frequency * HeartbeatSeconds;
     private static StreamWriter _writer;
 
+    // Release-visible, once per failure site. Logging must never escape a catch block.
+    static readonly HashSet<string> Failures = new();
+    public static void FailureOnce(string site, Exception error)
+    {
+        lock (Gate)
+        {
+            if (!Failures.Add(site)) return;
+            try { MyLog.Default?.WriteLine("DLSS: " + site + ": " + error); }
+            catch { }
+        }
+    }
+
     [Conditional("DEBUG")]
     public static void Open()
     {

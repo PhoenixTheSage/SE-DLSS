@@ -36,7 +36,7 @@ Optional [Rich HUD Master](https://steamcommunity.com/workshop/filedetails/?id=1
 
 This plugin does not use NVIDIA's public NGX SDK shim. On DX11 it loads the driver's private `_nvngx.dll` from System32, the `NGXCore` registry path, or DriverStore `nv*` folders, and calls private exports through an OleAut32 `DispCallFunc` trampoline so the driver sees a native return address. On Vulkan the renderer binds `NVSDK_NGX_VULKAN_*` from that same DLL. The plugin only passes the directory that contains `nvngx_dlss.dll`. Headers stay out of git.
 
-NGX init stays on the render thread and does not run until `nvngx_dlss.dll` is on a search path. A missing redist is recoverable: Pulsar `LoadAssets` retries the probe. An outdated driver or NGX `FeatureInitResult` denial is a session-hard miss and is reported as such, not as “this GPU cannot do DLSS.”
+NGX init stays on the render thread, runs only when DLSS is selected, and does not run until `nvngx_dlss.dll` is on a search path. A missing redist is recoverable: Pulsar `LoadAssets` retries the probe. An outdated driver or NGX `FeatureInitResult` denial is a session-hard miss and is reported as such, not as “this GPU cannot do DLSS.”
 
 NGX may log that `nvngx_fgx.dll` is missing. That is Frame Generation, which 30-series GPUs do not support and this plugin does not load.
 

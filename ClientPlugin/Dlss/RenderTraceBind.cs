@@ -39,9 +39,9 @@ internal static class RenderTraceBind
             MyLog.Default.WriteLine("DLSS RenderTrace at " + where +
                                     (e != null ? ": " + e.GetType().Name + ": " + e.Message : ""));
         }
-        catch
+        catch (Exception error)
         {
-            // ignored
+            DebugLog.FailureOnce("RenderTrace reflection", error);
         }
 
         Ensure();
@@ -57,9 +57,9 @@ internal static class RenderTraceBind
                 method.Invoke(null, Two);
             }
         }
-        catch
+        catch (Exception error)
         {
-            // ignored
+            DebugLog.FailureOnce("RenderTrace reflection", error);
         }
     }
 
@@ -72,9 +72,9 @@ internal static class RenderTraceBind
             One[0] = name;
             method.Invoke(null, One);
         }
-        catch
+        catch (Exception error)
         {
-            // ignored
+            DebugLog.FailureOnce("RenderTrace reflection", error);
         }
     }
 
@@ -104,9 +104,9 @@ internal static class RenderTraceBind
                     return;
                 }
             }
-            catch
+            catch (Exception error)
             {
-                // ignored
+                DebugLog.FailureOnce("RenderTrace discovery", error);
             }
         }
     }

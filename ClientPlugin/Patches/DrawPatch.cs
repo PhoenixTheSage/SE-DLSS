@@ -27,12 +27,11 @@ internal static class DrawPatch
                     DlssRuntime.RestoreViewportToOutput();
                 }
             }
-            else if (NgxHost.ShouldWarmProbe)
-                DlssRuntime.TryWarmProbe();
             AnomalyHook.SyncUpscaleClaim();
         }
         catch (Exception e)
         {
+            DebugLog.FailureOnce("Draw prefix", e);
             DebugLog.Write("Draw prefix: " + e.GetType().Name + ": " + e.Message);
         }
     }
