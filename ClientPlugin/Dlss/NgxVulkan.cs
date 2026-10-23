@@ -20,7 +20,11 @@ internal static class NgxVulkan
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     delegate int StatusFn(IntPtr text, uint capacity);
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate int SharpnessFn(float sharpness);
+
     static ConfigureFn _configure;
+    static SharpnessFn _sharpness;
     static StatusFn _status;
     static StatusFn _debug;
     static bool _missing;
@@ -28,10 +32,14 @@ internal static class NgxVulkan
 
     internal static string ShortStatus => _lastStatus ?? "";
 
-    internal static void Publish(bool enabled, DlssMode mode, DlssModel model, IReadOnlyList<string> directories)
+    /// <summary>True when the renderer takes the sharpness setting (older renderers lack the export).</summary>
+    internal static bool SharpnessApplied => _sharpness != null;
+
+    internal static void Publish(bool enabled, DlssMode mode, DlssModel model, float sharpness, IReadOnlyList<string> directories)
     {
         if (!TryResolve())
             return;
+        _sharpness?.Invoke(Math.Max(0f, Math.Min(1f, sharpness)));
         var directory = enabled ? FindFeatureDirectory(directories) : null;
         var preset = Preset(model);
         var native = directory == null ? IntPtr.Zero : Marshal.StringToHGlobalAnsi(directory);
@@ -72,6 +80,9 @@ internal static class NgxVulkan
         }
         _configure = Marshal.GetDelegateForFunctionPointer<ConfigureFn>(configure);
         _status = Marshal.GetDelegateForFunctionPointer<StatusFn>(status);
+        var sharpness = GetExport(module, "sevk_ngx_set_sharpness");
+        if (sharpness != IntPtr.Zero)
+            _sharpness = Marshal.GetDelegateForFunctionPointer<SharpnessFn>(sharpness);
         var debug = GetExport(module, "sevk_ngx_debug");
         if (debug != IntPtr.Zero)
             _debug = Marshal.GetDelegateForFunctionPointer<StatusFn>(debug);

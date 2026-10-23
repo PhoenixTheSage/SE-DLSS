@@ -49,7 +49,8 @@ public sealed class Plugin : IPlugin
         GraphicsAaHost.Reset();
         if (AnomalyRenderer.AllowGuestWork)
         {
-            NgxVulkan.Publish(false, Config.Current.Mode, Config.Current.Model, FeaturePaths);
+            RequestRenderer(false);
+            NgxVulkan.Publish(false, Config.Current.Mode, Config.Current.Model, Config.Current.Sharpness, FeaturePaths);
             VulkanStatus.Sync(false);
         }
         PeerAntiAliasing.Reset();
@@ -76,7 +77,7 @@ public sealed class Plugin : IPlugin
         if (AnomalyRenderer.AllowGuestWork)
         {
             GameAntiAliasing.AlignWithPeer();
-            NgxVulkan.Publish(Config.Current.Enabled, Config.Current.Mode, Config.Current.Model, FeaturePaths);
+            NgxVulkan.Publish(Config.Current.Enabled, Config.Current.Mode, Config.Current.Model, Config.Current.Sharpness, FeaturePaths);
         }
         if (!AnomalyRenderer.AllowDx11Device)
         {

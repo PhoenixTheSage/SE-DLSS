@@ -205,8 +205,8 @@ internal static class VulkanStatus
         sb.Append(" · ").Append(cfg.Mode);
         sb.Append(" · ").Append(cfg.Model);
         sb.Append(" (preset ").Append(Preset(cfg.Model)).Append(')');
-        sb.Append(" · sharp saved ").Append(cfg.Sharpness.ToString("0.00", CultureInfo.InvariantCulture));
-        sb.AppendLine(" (not applied on Vulkan)");
+        sb.Append(NgxVulkan.SharpnessApplied ? " · sharp " : " · sharp saved ").Append(cfg.Sharpness.ToString("0.00", CultureInfo.InvariantCulture));
+        sb.AppendLine(NgxVulkan.SharpnessApplied ? "" : " (renderer lacks sevk_ngx_set_sharpness)");
         sb.Append("Res  ").Append(snap.InW).Append('x').Append(snap.InH);
         sb.Append(" → ").Append(snap.OutW).Append('x').Append(snap.OutH).AppendLine();
     }
