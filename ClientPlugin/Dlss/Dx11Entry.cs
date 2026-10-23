@@ -91,6 +91,7 @@ public static class Dx11Entry
         : DlssStatus.CurrentText;
 
     public static bool CanOffer() => !failed && GpuSupport.CanOfferDlss;
+    public static bool ShouldPersistUnsupported() => NgxHost.SupportKnown && !NgxHost.IsSupported && !NgxHost.LastFailureRecoverable;
 
     public static bool DenyDlss() => GpuSupport.Probed && !GpuSupport.CanOfferDlss;
 

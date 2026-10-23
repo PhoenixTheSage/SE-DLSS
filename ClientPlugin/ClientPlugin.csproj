@@ -23,8 +23,8 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
 
     <!-- Default versions; overridden by Version.Build.props  -->
-    <AssemblyVersion>1.6.2.0</AssemblyVersion>
-    <FileVersion>1.6.2.0</FileVersion>
+    <AssemblyVersion>1.6.3.0</AssemblyVersion>
+    <FileVersion>1.6.3.0</FileVersion>
     <PathSeparator Condition="$([MSBuild]::IsOSPlatform('Windows'))">\</PathSeparator>
     <PathSeparator Condition="!$([MSBuild]::IsOSPlatform('Windows'))">/</PathSeparator>
 
@@ -259,7 +259,6 @@
     <Compile Remove="Dlss\DlssRuntime.cs" />
     <Compile Remove="Dlss\DlssStatus.cs" />
     <Compile Remove="Dlss\EvaluationRecovery.cs" />
-    <Compile Remove="Dlss\GameAntiAliasing.cs" />
     <Compile Remove="Dlss\GpuSupport.cs" />
     <Compile Remove="Dlss\Jitter.cs" />
     <Compile Remove="Dlss\NgxApi.cs" />
@@ -277,6 +276,7 @@
     <Compile Remove="Dlss\ShaderBytecode.cs" />
     <Compile Remove="Dlss\VelocityAcceptance.cs" />
     <Compile Remove="Patches\**\*.cs" />
+    <Compile Include="Patches\GraphicsOptionsAaPatch.cs" />
     <Compile Remove="Tools\GameAssembliesToPublicize.cs" />
     <Reference Include="VRage.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null">
       <HintPath>$(Bin64Dir)VRage.Scripting.dll</HintPath>

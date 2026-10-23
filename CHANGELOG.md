@@ -1,5 +1,13 @@
 # SE-DLSS changelog
 
+## 1.6.3 — 2026-10-23
+
+- Share the game Graphics and plugin AA controller across renderers; Vulkan selections now apply native Off/FXAA settings, synchronize the FSR peer, and preserve the existing preview/cancel/commit behavior.
+- Install the Graphics UI hooks from the shared plugin; renderer capability checks still refuse the DX11 companion on Vulkan. Keep a single controller when the companion calls back under Pulsar's generated assembly identity.
+- Disable the Vulkan NGX request and release the named upscale claim on disposal.
+- Identify the saved sharpness value as unapplied in Vulkan status while its renderer configuration contract is missing.
+- Add both-runtime controller regressions and real game-method hook checks. Vendor evaluation and visible in-game acceptance remain separate.
+
 ## 1.6.2 — 2026-10-15
 
 - Remove eager render-thread NGX warm probing so native initialization occurs only when DLSS is selected.

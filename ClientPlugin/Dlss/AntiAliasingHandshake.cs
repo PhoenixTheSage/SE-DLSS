@@ -16,7 +16,7 @@ public static class AntiAliasingHandshake
     public static bool CanOffer() =>
         AnomalyRenderer.AllowDx11Device
             ? Dx11Bridge.Call<bool>("CanOffer")
-            : !PluginAa.DenyDlss;
+            : AnomalyRenderer.AllowGuestWork && !PluginAa.DenyDlss;
 
     public static string GetChoice()
     {

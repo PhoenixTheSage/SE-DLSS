@@ -51,7 +51,7 @@ internal static class GameAntiAliasing
 
     public static void BindGraphicsCombo(MyGuiControlCombobox combo)
     {
-        GpuSupport.TryProbe();
+
         if (!ReferenceEquals(_graphicsCombo, combo))
         {
             if (_graphicsCombo != null)
@@ -129,8 +129,8 @@ internal static class GameAntiAliasing
 
     public static void CoerceUnsupported()
     {
-        GpuSupport.TryProbe();
-        if (Config.Current.AntiAliasing != AntiAliasingChoice.DLSS || GpuSupport.CanOfferDlss)
+
+        if (Config.Current.AntiAliasing != AntiAliasingChoice.DLSS || AntiAliasingHandshake.CanOffer())
             return;
         if (!ShouldPersistUnsupported())
             return;
@@ -141,7 +141,7 @@ internal static class GameAntiAliasing
     {
         if (_peerSynced)
             return;
-        GpuSupport.TryProbe();
+
         var resolved = ResolveExclusive();
         var displayed = DisplayedChoice(Config.Current.AntiAliasing);
         if (displayed != resolved)
@@ -210,7 +210,7 @@ internal static class GameAntiAliasing
 
     public static AntiAliasingChoice DisplayedChoice(AntiAliasingChoice choice)
     {
-        if (choice == AntiAliasingChoice.DLSS && !GpuSupport.CanOfferDlss)
+        if (choice == AntiAliasingChoice.DLSS && !AntiAliasingHandshake.CanOffer())
             return AntiAliasingChoice.Off;
         if (choice == AntiAliasingChoice.FRS && !(PeerAntiAliasing.Present && PeerAntiAliasing.CanOffer))
             return PeerAntiAliasing.Present ? AntiAliasingChoice.Off : choice;
@@ -274,7 +274,10 @@ internal static class GameAntiAliasing
 
     private static bool ShouldPersistUnsupported()
     {
-        return NgxHost.SupportKnown && !NgxHost.IsSupported && !NgxHost.LastFailureRecoverable;
+        if (AnomalyRenderer.AllowDx11Device)
+            return Dx11Bridge.Call<bool>("ShouldPersistUnsupported");
+        var snap = VulkanStatus.Read();
+        return AnomalyRenderer.AllowGuestWork && (snap.Supported == 2 || (snap.Vendor != 0 && snap.Vendor != 0x10DE));
     }
 
     private static bool ShouldSaveAlign(AntiAliasingChoice displayed, AntiAliasingChoice resolved)
@@ -287,7 +290,7 @@ internal static class GameAntiAliasing
 
     private static AntiAliasingChoice Sanitize(AntiAliasingChoice choice)
     {
-        if (choice == AntiAliasingChoice.DLSS && !GpuSupport.CanOfferDlss)
+        if (choice == AntiAliasingChoice.DLSS && !AntiAliasingHandshake.CanOffer())
             return AntiAliasingChoice.Off;
         if (choice == AntiAliasingChoice.FRS && PeerAntiAliasing.Present && !PeerAntiAliasing.CanOffer)
             return AntiAliasingChoice.Off;
@@ -301,7 +304,7 @@ internal static class GameAntiAliasing
         var own = DisplayedChoice(Config.Current.AntiAliasing);
         var peer = FromName(PeerAntiAliasing.GetChoice());
         var dlssWanted = own == AntiAliasingChoice.DLSS || peer == AntiAliasingChoice.DLSS;
-        if (dlssWanted && !GpuSupport.CanOfferDlss)
+        if (dlssWanted && !AntiAliasingHandshake.CanOffer())
             dlssWanted = false;
         var frsWanted = own == AntiAliasingChoice.FRS || peer == AntiAliasingChoice.FRS;
         if (frsWanted && !(PeerAntiAliasing.Present && PeerAntiAliasing.CanOffer))
@@ -339,7 +342,7 @@ internal static class GameAntiAliasing
             return;
         AddItem(combo, (long)AntiAliasingChoice.Off, "Off");
         AddItem(combo, (long)AntiAliasingChoice.FXAA, "FXAA");
-        if (GpuSupport.CanOfferDlss)
+        if (AntiAliasingHandshake.CanOffer())
             AddItem(combo, (long)AntiAliasingChoice.DLSS, "DLSS");
         if (PeerAntiAliasing.Present && PeerAntiAliasing.CanOffer)
             AddItem(combo, (long)AntiAliasingChoice.FRS, "FRS");
@@ -347,7 +350,7 @@ internal static class GameAntiAliasing
 
     private static void EnsureOwnGraphicsItem(MyGuiControlCombobox combo)
     {
-        if (combo == null || !GpuSupport.CanOfferDlss)
+        if (combo == null || !AntiAliasingHandshake.CanOffer())
             return;
         AddItem(combo, DlssComboKey, "DLSS");
     }

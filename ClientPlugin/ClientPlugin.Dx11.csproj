@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>1.6.2</Version>
-    <AssemblyVersion>1.6.2.0</AssemblyVersion>
-    <FileVersion>1.6.2.0</FileVersion>
+    <Version>1.6.3</Version>
+    <AssemblyVersion>1.6.3.0</AssemblyVersion>
+    <FileVersion>1.6.3.0</FileVersion>
     <TargetFrameworks Condition="'$(MSBuildRuntimeType)' == 'Core'">net48;net10.0</TargetFrameworks>
     <TargetFrameworks Condition="'$(MSBuildRuntimeType)' != 'Core'">net48</TargetFrameworks>
     <OutputType>Library</OutputType>
@@ -26,7 +26,6 @@
     <Compile Include="Dlss\DlssRuntime.cs" />
     <Compile Include="Dlss\DlssStatus.cs" />
     <Compile Include="Dlss\EvaluationRecovery.cs" />
-    <Compile Include="Dlss\GameAntiAliasing.cs" />
     <Compile Include="Dlss\GpuSupport.cs" />
     <Compile Include="Dlss\Jitter.cs" />
     <Compile Include="Dlss\NgxApi.cs" />
@@ -43,7 +42,7 @@
     <Compile Include="Dlss\RenderTraceBind.cs" />
     <Compile Include="Dlss\ShaderBytecode.cs" />
     <Compile Include="Dlss\VelocityAcceptance.cs" />
-    <Compile Include="Patches\**\*.cs" />
+    <Compile Include="Patches\**\*.cs" Exclude="Patches\GraphicsOptionsAaPatch.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Lib.Harmony" Version="2.4.2" />
