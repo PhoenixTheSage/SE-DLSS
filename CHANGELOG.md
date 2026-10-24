@@ -1,5 +1,10 @@
 # SE-DLSS changelog
 
+## 1.6.4 — 2026-10-24
+
+- Forward clamped saved sharpness to the optional Vulkan renderer export and report whether the active renderer supports it.
+- Release the plugin's retained display demand on disposal.
+
 ## 1.6.3 — 2026-10-23
 
 - Share the game Graphics and plugin AA controller across renderers; Vulkan selections now apply native Off/FXAA settings, synchronize the FSR peer, and preserve the existing preview/cancel/commit behavior.
