@@ -42,6 +42,7 @@ public sealed class Plugin : IPlugin
 
     public void Dispose()
     {
+        AnomalyConsumerDemand.Release();
         if (disposed)
             return;
         disposed = true;
@@ -67,6 +68,7 @@ public sealed class Plugin : IPlugin
 
     public void Update()
     {
+        AnomalyConsumerDemand.Update(Config.Current.Enabled);
         PluginStatusPage.TryInstall("DLSS", Config.ShowStatus);
         if (disposed)
             return;

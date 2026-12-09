@@ -1,5 +1,9 @@
 # SE-DLSS changelog
 
+## 1.6.5 — 2026-12-09
+
+- Declare Anomaly owned-product demand (velocity, depth, Hi-Z, history, reactive mask) while enabled and release it on disposal, so Anomaly can skip producers nobody needs; older Anomaly hosts keep their existing behavior.
+
 ## 1.6.4 — 2026-10-24
 
 - Forward clamped saved sharpness to the optional Vulkan renderer export and report whether the active renderer supports it.
