@@ -16,6 +16,6 @@ are stand-ins. These checks do not render UI or evaluate the vendor SDK.
 
 The existing Dx11Initialization fixture additionally loads the actual built
 plugin, installs/uninstalls its Graphics AA hooks on the real game method
-bodies while the route is Vulkan, verifies no DX11 companion loads, and checks
-companion calls under local and Pulsar-renamed assembly identities. Run its
+bodies while the route is Vulkan, verifies the DX11 entry stays unresolved, and
+checks DX11 calls under local and Pulsar-renamed assembly identities. Run its
 matrix on both runtimes as documented in Tests/DX11-INITIALIZATION.md.

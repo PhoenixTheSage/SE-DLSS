@@ -5,8 +5,8 @@ using System.Reflection;
 namespace ClientPlugin.Dlss;
 
 /// <summary>
-/// Loads SpaceEngineersDLSS.Dx11.dll only when the DX11 device is the renderer.
-/// The main assembly does not reference SharpDX or VRage.Render11.
+/// Reaches the DX11 entry only when the DX11 device is the renderer. The entry and
+/// everything that touches SharpDX or VRage.Render11 share this assembly; Vulkan never runs them.
 /// </summary>
 static class Dx11Bridge
 {
@@ -16,7 +16,7 @@ static class Dx11Bridge
     static readonly object Gate = new();
 
     public static string StatusText => Call<string>("StatusText") ??
-        "DLSS DX11 is unavailable.\n" + (lastError ?? "Waiting for the DX11 companion.") +
+        "DLSS DX11 is unavailable.\n" + (lastError ?? "Waiting for the DX11 renderer.") +
         "\nRenderer: " + AnomalyRenderer.ActiveName;
 
     public static void Ensure()
@@ -29,45 +29,19 @@ static class Dx11Bridge
     {
         if (entry != null || failed || !AnomalyRenderer.AllowDx11Device)
             return;
-        string path = Resolve("SpaceEngineersDLSS.Dx11.dll");
-        if (!File.Exists(path))
-        {
-            var message = "DX11 satellite missing at " + path;
-            if (lastError != message)
-                VRage.Utils.MyLog.Default.WriteLine("DLSS: " + message);
-            lastError = message;
-            return;
-        }
         try
         {
-            entry = SatelliteAssembly.Load(path, typeof(Dx11Bridge).Assembly).GetType("ClientPlugin.Dlss.Dx11Entry", true);
+            // The DX11 entry shares this assembly. It is reached only by reflection
+            // after AllowDx11Device, so Vulkan never JITs SharpDX or VRage.Render11 code.
+            entry = typeof(Dx11Bridge).Assembly.GetType("ClientPlugin.Dlss.Dx11Entry", true);
             lastError = null;
-            VRage.Utils.MyLog.Default.WriteLine("DLSS: DX11 satellite " + path);
         }
         catch (Exception e)
         {
-            lastError = "DX11 satellite failed at " + path + ": " + e.GetBaseException();
+            lastError = "DX11 entry failed: " + e.GetBaseException();
             failed = true;
             VRage.Utils.MyLog.Default.WriteLine("DLSS: " + lastError);
         }
-    }
-
-    static string Resolve(string fileName)
-    {
-        string dir = Path.GetDirectoryName(typeof(Dx11Bridge).Assembly.Location) ?? "";
-        string beside = Path.Combine(dir, fileName);
-        if (File.Exists(beside))
-            return beside;
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            Type lookup;
-            try { lookup = assembly.GetType("ClientPlugin.Backend.SatelliteLookup", false); }
-            catch { continue; }
-            var found = lookup?.GetMethod("Find")?.Invoke(null, new object[] { fileName, typeof(Dx11Bridge).Assembly }) as string;
-            if (!string.IsNullOrEmpty(found) && File.Exists(found))
-                return found;
-        }
-        return beside;
     }
 
     public static bool Ready

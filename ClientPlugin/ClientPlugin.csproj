@@ -253,30 +253,6 @@
       <HintPath>$(Bin64Dir)VRage.Render.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Compile Remove="Dlss\Dx11Entry.cs" />
-    <Compile Remove="Dlss\AnomalyHook.cs" />
-    <Compile Remove="Dlss\DlssD3d.cs" />
-    <Compile Remove="Dlss\DlssRuntime.cs" />
-    <Compile Remove="Dlss\DlssStatus.cs" />
-    <Compile Remove="Dlss\EvaluationRecovery.cs" />
-    <Compile Remove="Dlss\GpuSupport.cs" />
-    <Compile Remove="Dlss\Jitter.cs" />
-    <Compile Remove="Dlss\NgxApi.cs" />
-    <Compile Remove="Dlss\NgxDriver.cs" />
-    <Compile Remove="Dlss\NgxFeatureInfo.cs" />
-    <Compile Remove="Dlss\NgxHost.cs" />
-    <Compile Remove="Dlss\NgxLog.cs" />
-    <Compile Remove="Dlss\NgxNames.cs" />
-    <Compile Remove="Dlss\NgxOleInvoker.cs" />
-    <Compile Remove="Dlss\NgxParameter.cs" />
-    <Compile Remove="Dlss\NgxSupport.cs" />
-    <Compile Remove="Dlss\PersistentLdrTarget.cs" />
-    <Compile Remove="Dlss\PostPpHudSpace.cs" />
-    <Compile Remove="Dlss\RenderTraceBind.cs" />
-    <Compile Remove="Dlss\ShaderBytecode.cs" />
-    <Compile Remove="Dlss\VelocityAcceptance.cs" />
-    <Compile Remove="Patches\**\*.cs" />
-    <Compile Include="Patches\GraphicsOptionsAaPatch.cs" />
     <Compile Remove="Tools\GameAssembliesToPublicize.cs" />
     <Reference Include="VRage.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null">
       <HintPath>$(Bin64Dir)VRage.Scripting.dll</HintPath>
@@ -303,7 +279,6 @@
 
 
 
-
   <Target Name="VerifyProps" BeforeTargets="BeforeBuild">
     <Exec Condition="$([MSBuild]::IsOSPlatform('Windows'))"
           Command="call &quot;$(RepoRoot)verify_props.bat&quot; &quot;$(Bin64)&quot;" />
@@ -311,17 +286,7 @@
           Command="sh &quot;$(RepoRoot)verify_props.sh&quot; &quot;$(Bin64)&quot;" />
   </Target>
 
-  <!-- Build the device companion after its shared dependency, once per Windows runtime. -->
-  <Target Name="BuildDx11Satellite" AfterTargets="Build" BeforeTargets="DeployPlugin"
-          Condition="$([MSBuild]::IsOSPlatform('Windows')) AND '$(TargetFramework)' != '' AND '$(SkipDx11Satellite)' != 'true'">
-    <MSBuild Projects="$(MSBuildProjectDirectory)/ClientPlugin.Dx11.csproj" Targets="Restore"
-             RemoveProperties="TargetFramework;TargetFrameworks"
-             Properties="SkipDx11Satellite=true;RunPostBuildEvent=Never" />
-    <MSBuild Projects="$(MSBuildProjectDirectory)/ClientPlugin.Dx11.csproj" Targets="Build"
-             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework);BuildProjectReferences=false;SkipDx11Satellite=true;RunPostBuildEvent=Never;Dx11BuildPass=true" />
-  </Target>
-
-  <Target Name="DeployPlugin" AfterTargets="Build" DependsOnTargets="BuildDx11Satellite" Condition="'$(RunPostBuildEvent)' != 'Never' AND '$(TargetFramework)' != ''">
+  <Target Name="DeployPlugin" AfterTargets="Build" Condition="'$(RunPostBuildEvent)' != 'Never' AND '$(TargetFramework)' != ''">
     <PropertyGroup>
       <DeploySourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(OutputPath)').TrimEnd('\'))</DeploySourceDir>
     </PropertyGroup>
@@ -329,6 +294,29 @@
           Command="call &quot;$(MSBuildProjectDirectory)\Deploy.bat&quot; &quot;$(AssemblyName).dll&quot; &quot;$(DeploySourceDir)&quot; &quot;$(TargetFramework)&quot; &quot;$(Pulsar)&quot; &quot;$(RepoRoot)Assets&quot;" />
     <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))"
           Command="sh &quot;$(MSBuildProjectDirectory)/Deploy.sh&quot; &quot;$(AssemblyName).dll&quot; &quot;$(DeploySourceDir)&quot; &quot;$(TargetFramework)&quot;" />
+  </Target>
+  <!-- DX11 code lives in this assembly behind AnomalyRenderer.AllowDx11Device; Vulkan never runs it. -->
+  <ItemGroup>
+    <Reference Include="VRage.Render11"><HintPath>$(Bin64Dir)VRage.Render11.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX"><HintPath>$(Bin64Dir)SharpDX.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX.Direct3D11"><HintPath>$(Bin64Dir)SharpDX.Direct3D11.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX.DXGI"><HintPath>$(Bin64Dir)SharpDX.DXGI.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SharpDX.D3DCompiler"><HintPath>$(Bin64Dir)SharpDX.D3DCompiler.dll</HintPath><Private>False</Private></Reference>
+    <Publicize Include="VRage.Render11" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <!-- Publicizer 2.3 can emit an empty assembly name when the input was already
+       publicized. CoreCLR rejects that attribute during JIT access checks. -->
+  <Target Name="DeclareDeviceAccess" AfterTargets="PublicizeAssemblies" BeforeTargets="GenerateAssemblyInfo">
+    <ItemGroup>
+      <AssemblyAttribute Remove="System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute" />
+      <AssemblyAttribute Include="System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute">
+        <_Parameter1>%(Publicize.Identity)</_Parameter1>
+      </AssemblyAttribute>
+    </ItemGroup>
   </Target>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 </Project>

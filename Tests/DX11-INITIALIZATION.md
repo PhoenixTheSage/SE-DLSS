@@ -1,8 +1,8 @@
 # DX11 initialization regression
 
-Build the shared project normally on Windows. It builds both the shared DLL and
-the DX11 companion for Legacy (net48) and Interim (net10.0). Deployment copies
-both DLLs. Linux continues to build only the shared guest plugin.
+Build the plugin normally. It is one assembly for Legacy (net48) and Interim
+(net10.0), built the same way by MSBuild and by Pulsar from the hub manifest's
+source directories. Its DX11 code is inside and runs only on the DX11 route.
 
 Run from the repository root after a Debug build, with Bin64 set to the game:
 
@@ -15,18 +15,17 @@ foreach ($tfm in @('net48', 'net10.0')) {
 }
 ```
 
-The harness inspects and loads the actual built DLLs. The sources mode gives the
-core a generated assembly identity, matching Pulsar's source compilation. Checks
-cover empty Publicizer access attributes, live enum identity and internal calls,
-one shared core, early native asset paths, readable initialization failures, and
-refusal to load or invoke the device companion on pending/Vulkan routes.
+The harness inspects and loads the actual built DLL. The sources mode gives it
+a generated assembly identity, matching Pulsar's source compilation. Checks
+cover empty Publicizer access attributes, the `[assembly: SEVulkan.DualRenderer]`
+opt-in, live enum identity and internal calls, early native asset paths,
+readable initialization failures, and that pending/Vulkan routes neither
+resolve the DX11 entry nor load SharpDX or VRage.Render11.
 
 The original failure was reproduced on CoreCLR by loading the pre-fix net48 DLLs:
 an empty IgnoresAccessChecksTo attribute caused ArgumentException at JIT access
-checks. Publicizer is unnecessary in the shared project. The companion explicitly
-declares its VRage.Render11 access, including when the input is already publicized.
-The companion reference is rebound in memory when Pulsar names the live core
-differently; Legacy also needs an exact AssemblyResolve handler for that core.
+checks. The plugin declares its VRage.Render11 access explicitly, including when
+the input is already publicized.
 
 These checks do not start Space Engineers, initialize NGX/FSR on a GPU, or prove
 the visible Pulsar/Rich HUD controls. After restarting Pulsar, check DLSS's AA

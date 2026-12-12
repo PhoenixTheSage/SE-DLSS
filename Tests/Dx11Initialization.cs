@@ -27,34 +27,33 @@ internal static class Dx11Initialization
                 return null;
             };
             string corePath = Path.Combine(directory, name + ".dll");
-            string devicePath = Path.Combine(directory, name + ".Dx11.dll");
             using (var resolver = new DefaultAssemblyResolver())
             {
                 resolver.AddSearchDirectory(directory);
                 resolver.AddSearchDirectory(game);
-                foreach (string path in new[] { corePath, devicePath })
+                using (var module = ModuleDefinition.ReadModule(corePath, new ReaderParameters { AssemblyResolver = resolver }))
                 {
-                    using (var module = ModuleDefinition.ReadModule(path, new ReaderParameters { AssemblyResolver = resolver }))
+                    Check(!module.Assembly.CustomAttributes.Any(a =>
+                        a.AttributeType.Name == "IgnoresAccessChecksToAttribute" &&
+                        string.IsNullOrWhiteSpace(a.ConstructorArguments[0].Value as string)),
+                        Path.GetFileName(corePath) + " has no empty access-check attribute");
+                    // One assembly for Pulsar and MSBuild: DX11 code is inside it, gated by
+                    // the renderer route, and SE-Vulkan accepts it through the opt-in.
+                    Check(!module.AssemblyReferences.Any(r => r.Name == "VRage.Render11" || r.Name.StartsWith("SharpDX")) ||
+                        module.Assembly.CustomAttributes.Any(a => a.AttributeType.FullName == "SEVulkan.DualRendererAttribute"),
+                        "DX11 references are declared with [assembly: SEVulkan.DualRenderer]");
+                    if (sources)
                     {
-                        Check(!module.Assembly.CustomAttributes.Any(a =>
-                            a.AttributeType.Name == "IgnoresAccessChecksToAttribute" &&
-                            string.IsNullOrWhiteSpace(a.ConstructorArguments[0].Value as string)),
-                            Path.GetFileName(path) + " has no empty access-check attribute");
-                        if (path == corePath)
-                            Check(!module.AssemblyReferences.Any(r => r.Name == "VRage.Render11" || r.Name.StartsWith("SharpDX")),
-                                "shared assembly has no DX11 references");
-                        if (sources && path == corePath)
-                        {
-                            module.Assembly.Name.Name = name + ".PulsarRegression";
-                            corePath = Path.Combine(scratch, "plugin.dll");
-                            module.Write(corePath);
-                        }
+                        module.Assembly.Name.Name = name + ".PulsarRegression";
+                        corePath = Path.Combine(scratch, "plugin.dll");
+                        module.Write(corePath);
                     }
                 }
             }
             var core = Assembly.LoadFrom(corePath);
             var bridge = core.GetType("ClientPlugin." + ns + ".Dx11Bridge", true);
             var call = bridge.GetMethods().Single(m => m.Name == "Call" && !m.IsGenericMethod);
+            var bridgeEntry = bridge.GetField("entry", BindingFlags.NonPublic | BindingFlags.Static);
             foreach (int route in new[] { 0, 2 })
             {
                 ClientPlugin.Backend.RendererRoute.Active = route;
@@ -62,25 +61,25 @@ internal static class Dx11Initialization
                 Check(!(bool)bridge.GetProperty("Ready").GetValue(null), "route " + route + " keeps device bridge closed");
                 string status = bridge.GetProperty("StatusText").GetValue(null) as string;
                 Check(!string.IsNullOrWhiteSpace(status), "closed bridge has readable status");
-                Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == name + ".Dx11"),
-                    "route " + route + " never loads DX11 companion");
+                Check(bridgeEntry.GetValue(null) == null, "route " + route + " never resolves the DX11 entry");
             }
+            Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name.StartsWith("SharpDX") || a.GetName().Name == "VRage.Render11"),
+                "pending and Vulkan routes load neither SharpDX nor VRage.Render11");
             var graphicsHost = core.GetType("ClientPlugin." + ns + ".GraphicsAaHost", true);
             graphicsHost.GetMethod("TryInstall").Invoke(null, null);
             Check(graphicsHost.GetField("harmony", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) != null,
                 "shared Graphics AA hooks bind actual game methods on Vulkan");
             graphicsHost.GetMethod("Reset").Invoke(null, null);
-            Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == name + ".Dx11"),
-                "shared Graphics AA installation never loads DX11 companion");
+            Check(bridgeEntry.GetValue(null) == null, "shared Graphics AA installation never resolves the DX11 entry");
             ClientPlugin.Backend.RendererRoute.Active = 1;
-            var loader = core.GetType("ClientPlugin." + ns + ".SatelliteAssembly", true);
-            var device = (Assembly)loader.GetMethod("Load", BindingFlags.NonPublic | BindingFlags.Static)
-                .Invoke(null, new object[] { devicePath, core });
-            var entry = device.GetType("ClientPlugin." + ns + ".Dx11Entry", true);
+            Check((bool)bridge.GetProperty("Ready").GetValue(null), "DX11 route opens the bridge in the same assembly");
+            var device = core;
+            var entry = (Type)bridgeEntry.GetValue(null);
+            Check(entry != null && entry.Assembly == core, "DX11 entry is resolved from the plugin assembly");
             var choice = core.GetType("ClientPlugin." + ns + ".AntiAliasingChoice", true);
             var displayed = entry.GetMethod("DisplayedChoice");
             Check(displayed.GetParameters()[0].ParameterType == choice,
-                "companion binds the live core enum (" + (sources ? "Pulsar generated name" : "local name") + ")");
+                "DX11 entry binds the live core enum (" + (sources ? "Pulsar generated name" : "local name") + ")");
             object off = Enum.ToObject(choice, 0);
             Check(displayed.Invoke(null, new[] { off }).Equals(off), "DX11 selection executes across internal access checks");
             Check(!(bool)entry.GetMethod("FillCombo").Invoke(null, new object[] { null }), "unavailable combo is reported to the UI");
@@ -90,7 +89,7 @@ internal static class Dx11Initialization
             entry.GetMethod("AddPaths", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
             var nativePaths = (System.Collections.Generic.List<string>)device.GetType("ClientPlugin." + ns + ".NgxHost", true)
                 .GetField("SearchPaths", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
-            Check(nativePaths.Contains(scratch, StringComparer.OrdinalIgnoreCase), "early native asset callback is replayed to the companion");
+            Check(nativePaths.Contains(scratch, StringComparer.OrdinalIgnoreCase), "early native asset callback is replayed to the DX11 host");
             Check(nativePaths.Contains(Path.GetDirectoryName(core.Location), StringComparer.OrdinalIgnoreCase), "native assets resolve beside the live core");
             entry.GetField("failed", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, true);
             entry.GetField("initializationError", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, "fixture startup failure");
@@ -100,13 +99,13 @@ internal static class Dx11Initialization
             device.GetType("ClientPlugin." + ns + ".AnomalyHook", true).GetMethod("SyncUpscaleClaim").Invoke(null, null);
             Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => sources && a.GetName().Name == name),
                 "Pulsar path never loads a second disk core");
-            // A cached companion must still be refused after the host closes DX11.
+            // A cached entry must still be refused after the host closes DX11.
             bridge.GetField("entry", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, entry);
             ClientPlugin.Backend.RendererRoute.Active = 2;
             Check(!(bool)bridge.GetProperty("Ready").GetValue(null), "cached bridge reports closed on Vulkan");
             call.Invoke(null, new object[] { "OnUpdate", new object[0] });
             Check(!(bool)entry.GetField("routed", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null),
-                "closed route cannot initialize an already loaded companion");
+                "closed route cannot initialize an already resolved DX11 entry");
             Console.WriteLine("DX11 initialization regressions passed.");
             return 0;
         }

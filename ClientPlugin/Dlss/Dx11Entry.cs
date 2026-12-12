@@ -39,7 +39,11 @@ public static class Dx11Entry
                 return;
             }
             harmony = new Harmony(Plugin.Name);
-            harmony.PatchAll(typeof(Dx11Entry).Assembly);
+            // The main plugin applies its own UI patches (GraphicsOptionsAaPatch, GraphicsOptionsClosePatch) on either renderer.
+            // Every other [HarmonyPatch] class in this assembly is DX11-only.
+            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Dx11Entry).Assembly))
+                if (type != typeof(GraphicsOptionsAaPatch) && type != typeof(GraphicsOptionsClosePatch))
+                    harmony.CreateClassProcessor(type).Patch();
             deviceHarmony = new Harmony(DeviceDisposePatch.HarmonyId);
             DeviceDisposePatch.Apply(deviceHarmony);
             AnomalyHook.Probe();
