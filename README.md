@@ -7,7 +7,7 @@ Settings live in the Pulsar plugin dialog. When [Anomaly Shader Framework](https
 ## Requirements
 
 - Space Engineers with [Pulsar](https://github.com/SpaceGT/Pulsar) 2.4.0 or later, Windows, NVIDIA RTX, current **Game Ready** driver (laptop OEM branches are often too old for SDK 310.7.0)
-- Pulsar downloads NVIDIA's `nvngx_dlss.dll` (SDK 310.7.0) from this repo's GitHub release and places it next to the plugin DLL. On first launch that download can finish after the plugin starts; Show Status reports **eligible pending** until NGX Super Sampling is probed. For a local build, put the same file in `Assets/` (gitignored) or next to the plugin DLL in Pulsar's `Local` folder.
+- Pulsar downloads NVIDIA's DLSS feature library (SDK 310.7.0) from this repo's GitHub release and places it next to the plugin DLL: `nvngx_dlss.dll` on Windows, `libnvidia-ngx-dlss.so.310.7.0` on Linux (native Linux driver NGX cannot load the Windows DLL, and the Linux driver does not install the `.so`). On first launch that download can finish after the plugin starts; Show Status reports **eligible pending** until NGX Super Sampling is probed. For a local build, put the same file in `Assets/` (gitignored) or next to the plugin DLL in Pulsar's `Local` folder.
 
 ## Settings
 
@@ -56,9 +56,9 @@ Initialization regression commands: [Tests/DX11-INITIALIZATION.md](Tests/DX11-IN
 
 ## NVIDIA license
 
-`nvngx_dlss.dll` is NVIDIA redistributable software. The NVIDIA RTX SDKs license is in [`Assets/NVIDIA-LICENSE.txt`](Assets/NVIDIA-LICENSE.txt). Do not vendor NVIDIA SDK headers. https://developer.nvidia.com/sw-notification
+`nvngx_dlss.dll` and `libnvidia-ngx-dlss.so.310.7.0` are NVIDIA redistributable software. The NVIDIA RTX SDKs license is in [`Assets/NVIDIA-LICENSE.txt`](Assets/NVIDIA-LICENSE.txt). Do not vendor NVIDIA SDK headers. https://developer.nvidia.com/sw-notification
 
-The binary is served from the [`nvngx-dlss-310.7.0`](https://github.com/PhoenixTheSage/SE-DLSS/releases/tag/nvngx-dlss-310.7.0) release (SHA-256 `be6e434a94ca32499515eb62ca0e6c274526055d568d0426e4c652dcdfb6ee6e`), not from git.
+The binary is served from the [`nvngx-dlss-310.7.0`](https://github.com/PhoenixTheSage/SE-DLSS/releases/tag/nvngx-dlss-310.7.0) release (`nvngx_dlss.dll` SHA-256 `be6e434a94ca32499515eb62ca0e6c274526055d568d0426e4c652dcdfb6ee6e`; the Linux `.so` hash is in `SpaceEngineersDLSS.xml`), not from git.
 
 ## Known interactions
 

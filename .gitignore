@@ -369,6 +369,7 @@ MigrationBackup/
 Assets/nvngx_dlss.dll
 Assets/nvngx_dlssd.dll
 Assets/nvngx_dlssg.dll
+Assets/libnvidia-ngx-dlss*.so*
 
 # Local knowledge-graph cache (not part of the plugin)
 /graphify-out/

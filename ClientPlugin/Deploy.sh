@@ -52,3 +52,13 @@ fi
 
 echo "Copying \"$DLL_PATH\" to \"$PLUGIN_DIR/\""
 cp -f "$DLL_PATH" "$PLUGIN_DIR/"
+
+# Native Linux NGX feature library (SDK lib/Linux_x86_64/rel), if dropped in Assets/.
+ASSETS=${4:-}
+if [ -n "$ASSETS" ] && [ -d "$ASSETS" ]; then
+    for so in "$ASSETS"/libnvidia-ngx-dlss.so*; do
+        [ -f "$so" ] || continue
+        echo "Copying \"$so\" to \"$PLUGIN_DIR/\""
+        cp -f "$so" "$PLUGIN_DIR/"
+    done
+fi

@@ -128,7 +128,7 @@ public sealed class Plugin : IPlugin
         AnomalyRenderer.LinuxRequiresGuest
             ? name + ": Linux stays idle until Anomaly's Vulkan guest bus is open"
             : AnomalyRenderer.AllowGuestWork
-                ? name + ": Vulkan evaluates NGX when nvngx_dlss.dll is next to the plugin. The renderer temporal upscale stays the fallback."
+                ? name + ": Vulkan evaluates NGX when " + (AnomalyRenderer.RunsOnWindows ? "nvngx_dlss.dll" : "libnvidia-ngx-dlss.so") + " is next to the plugin. The renderer temporal upscale stays the fallback."
                 : name + ": DX11 device path closed (" + AnomalyRenderer.ActiveName + ")";
 
     void AddAssetSearchPath(string path, string name)

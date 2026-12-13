@@ -340,11 +340,11 @@ internal static class VulkanStatus
                 sb.Append("     ").AppendLine(path);
         }
 
-        var dllDir = NgxVulkan.FindFeatureDirectory(paths);
-        if (dllDir != null)
-            sb.Append("     nvngx_dlss.dll ").AppendLine(Path.Combine(dllDir, "nvngx_dlss.dll"));
+        var feature = NgxVulkan.FindFeatureFile(paths);
+        if (feature != null)
+            sb.Append("     ").Append(Path.GetFileName(feature)).Append(' ').AppendLine(feature);
         else
-            sb.AppendLine("     nvngx_dlss.dll missing");
+            sb.Append("     ").Append(NgxVulkan.FeatureFileName).AppendLine(" missing");
 #if DEBUG
         if (!string.IsNullOrEmpty(DebugLog.FilePath))
             sb.Append("     debug ").AppendLine(DebugLog.FilePath);

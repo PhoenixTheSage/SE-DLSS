@@ -117,38 +117,59 @@ internal static class NgxVulkan
         return exported != IntPtr.Zero ? exported : Dlsym(IntPtr.Zero, name);
     }
 
+    /// <summary>
+    /// Name of the feature library this platform's driver NGX loads: the Windows
+    /// redist DLL, or the SDK's Linux_x86_64 shared object for native Linux NGX.
+    /// </summary>
+    internal static string FeatureFileName => AnomalyRenderer.RunsOnWindows ? FeatureFile : LinuxFeaturePattern;
+
+    const string LinuxFeaturePattern = "libnvidia-ngx-dlss.so*";
+
     internal static string FindFeatureDirectory(IReadOnlyList<string> directories)
+    {
+        var file = FindFeatureFile(directories);
+        return file == null ? null : Path.GetDirectoryName(file);
+    }
+
+    /// <summary>Full path of the feature library, or null when no search path holds it.</summary>
+    internal static string FindFeatureFile(IReadOnlyList<string> directories)
     {
         if (directories != null)
         {
             foreach (var directory in directories)
             {
-                if (ContainsFeature(directory))
-                    return directory;
+                var file = FeatureIn(directory);
+                if (file != null)
+                    return file;
             }
         }
 
-        var self = Path.GetDirectoryName(typeof(NgxVulkan).Assembly.Location);
-        return ContainsFeature(self) ? self : null;
+        return FeatureIn(Path.GetDirectoryName(typeof(NgxVulkan).Assembly.Location));
     }
 
-    static bool ContainsFeature(string directory)
+    // Linux driver NGX cannot load the Windows PE redist, so nvngx_dlss.dll alone
+    // does not count there; the renderer dlopens libnvidia-ngx-dlss.so.<version>.
+    static string FeatureIn(string directory)
     {
         if (string.IsNullOrEmpty(directory))
-            return false;
+            return null;
         try
         {
-            if (File.Exists(Path.Combine(directory, FeatureFile)))
-                return true;
-            foreach (var _ in Directory.EnumerateFiles(directory, "libnvidia-ngx-dlss.so*"))
-                return true;
+            if (AnomalyRenderer.RunsOnWindows)
+            {
+                var dll = Path.Combine(directory, FeatureFile);
+                return File.Exists(dll) ? dll : null;
+            }
+
+            foreach (var so in Directory.EnumerateFiles(directory, LinuxFeaturePattern))
+                return so;
         }
         catch
         {
-            return false;
+            return null;
         }
 
-        return false;
+        return null;
     }
 
     static uint Preset(DlssModel model)

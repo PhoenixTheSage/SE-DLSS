@@ -290,7 +290,7 @@
     <Exec Condition="$([MSBuild]::IsOSPlatform('Windows'))"
           Command="call &quot;$(MSBuildProjectDirectory)\Deploy.bat&quot; &quot;$(AssemblyName).dll&quot; &quot;$(DeploySourceDir)&quot; &quot;$(TargetFramework)&quot; &quot;$(Pulsar)&quot; &quot;$(RepoRoot)Assets&quot;" />
     <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))"
-          Command="sh &quot;$(MSBuildProjectDirectory)/Deploy.sh&quot; &quot;$(AssemblyName).dll&quot; &quot;$(DeploySourceDir)&quot; &quot;$(TargetFramework)&quot;" />
+          Command="sh &quot;$(MSBuildProjectDirectory)/Deploy.sh&quot; &quot;$(AssemblyName).dll&quot; &quot;$(DeploySourceDir)&quot; &quot;$(TargetFramework)&quot; &quot;$(RepoRoot)Assets&quot;" />
   </Target>
   <!-- DX11 code lives in this assembly behind AnomalyRenderer.AllowDx11Device; Vulkan never runs it. -->
   <ItemGroup>

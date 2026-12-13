@@ -24,7 +24,15 @@ Compatibility: HdrRender requires an Anomaly Display tenant for coordinated HDR;
     <Asset Name="NvngxDlss"
            Url="https://github.com/PhoenixTheSage/SE-DLSS/releases/download/nvngx-dlss-310.7.0/nvngx_dlss.dll"
            Sha256="be6e434a94ca32499515eb62ca0e6c274526055d568d0426e4c652dcdfb6ee6e"
-           Placement="Bin" />
+           Placement="Bin"
+           Platforms="Windows" />
+
+    <!-- Native Linux driver NGX loads the SDK's Linux_x86_64 feature library, not the Windows DLL. -->
+    <Asset Name="NvngxDlssLinux"
+           Url="https://github.com/PhoenixTheSage/SE-DLSS/releases/download/nvngx-dlss-310.7.0/libnvidia-ngx-dlss.so.310.7.0"
+           Sha256="fc19b68cefb4218e0954fab812c782e0aa4d30526e0151c796e8887e0eca3acb"
+           Placement="Bin"
+           Platforms="Linux" />
 
     <Platforms>Windows,Linux</Platforms>
 
